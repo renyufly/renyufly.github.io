@@ -143,6 +143,142 @@ comments: false
 
 
 
+## 项目文件夹结构
+
+```sh
+-domain/   # 定义模型
+-application/  # 编排业务
+-adapter/   # 对接系统外部的东西 (如MySQL, SQlite, Web请求, )
+main.py  # 组装root: 启动服务，组装整体
+```
+
+```py
+# main.py  整个系统唯一知道所有具体类的地方
+model_client = AnthropicClient(base_url, api_key)  # 可直接换成 OpenAIClient
+session_store = JsonlSessionStore(root) 
+service = AgentService(model_client, session_store, ....) 
+WebApi(service).run()
+```
+
+domain设计：
+
+> 以 Agent对话的session为例
+
+```sh
+Session
+id: str 
+messages: list[Message] 
+# ---- 方法 ---
+append(message: Message): None
+
+UserMessage(Message)
+text: str
+
+AssistantMessage(Message) 
+text: str 
+tool_calls: tuple[ToolCall]
+
+ToolCall 
+id: str 
+tool_name: str 
+arguments: dict[str, Any]
+
+ToolResult 
+tool_call_id: str 
+content: str
+
+Tool 
+name: str 
+description: str 
+parameters: dict[str, Any] 
+# ---- 方法 ---
+execute(arguments: dict[str, Any]): str
+
+Context 
+instruction: str 
+tools:list[Tool] 
+messages:list[Message] 
+output_type:type[0]
+```
+
+application设计：需要哪些方法. (interface-依赖倒置,不局限于底层实现, 方便业务编排)
+
+> 进行业务逻辑的编写，不用考虑底层是连接 MySQL还是 SQlite等各种中间件。
+
+```sh
+SessionStore  # 对话存储 接口 
+list(): list[Session] 
+save(session: Session): None 
+load(session_id: str): Session
+
+ModelClient # 模型调用 接口 
+generate(context:Context[0], model_settings: ModelSettings): 0
+
+ModelSettings 
+model_id: str 
+effort: Effort
+
+AgentService 
+model_client: Modelclient 
+session_store:SessionStore 
+assistant: Assistant 
+reviewer: ToolCallReviewer 
+assistant_model_settings:ModelSettings 
+reviewer_model_settings: ModelSettings 
+max_iterations: int 
+# ---- 供前端调用的 所有方法 --- (前端的不同类型由adapter实现)
+new_session(): Session 
+list_session(): list[Session] 
+chat(session_id: str, user_message: str): list[Message]
+```
+
+adapter：根据不同的技术中间件实现对应的接口方法。  如用 JsonL 实现对应接口
+
+> 将具体的外部复杂 翻译成内部 应用可直接调用的 抽象业务。
+
+```sh
+JsonlSessionStore(SessionStore) 
+- root: Path
+list():list[Session] 
+save(session: Session): None 
+load(session_id: str): Session
+
+BashTool(Tool) 
+name = "bash" 
+description = "执行一条 bash 命令, 返回它的输出" 
+parameters = {"command":"要执行的命令"} 
+execute(arguments: dict[str, Any]): str
+
+OpenAIClient(ModelClient) 
+base_url: str
+api_key: str
+
+AnthropicClient(ModelClient) 
+base_url: str
+api_key: str
+
+GoogleClient(ModelClient) 
+base_url: str
+api_key: str
+
+WebApi  # 网页前端: 将请求转成对 AgentService 的调用
+- service: AgentService 
+@post("/sessions") 
+post_session() 
+@get("/sessions") 
+get_sessions() 
+@post("/sessions/{session_id}/messages") 
+post_message(session_id: str, text: str)
+
+CliApp  # 命令行前端
+- service: AgentService 
+run()
+```
+
+
+
+
+
 
 
 ## 微服务架构概览
@@ -400,35 +536,196 @@ API 网关收到请求后，通过负载均衡从同一微服务的多个实例�
 
 
 
-## Cookie、Session、Token的区别
+## Cookie、Session 与 JWT
 
-**Cookie**：浏览器保存并自动携带的一小段数据。cookie把浏览记录、账户ID等信息存在浏览器本地。但是如果cookie被盗取，就可能被冒充登录。
+**Cookie**：网站通过浏览器**保存在用户设备（如 浏览器）上**的一小段数据，用来记住用户的身份、状态、偏好等信息。
 
-**Session**：服务器保存的用户会话状态，session用户资料保存在服务器。服务器给每个用户发临时的session_id。
+```sh
+# 以键值对（Key-Value）的形式
+session_id=abc123xyz
+language=zh-CN  # 语言偏好
+theme=dark   # 深色模式设置
+```
 
-登录成功后，服务器创建一份记录。服务器只把编号 `abc123` 交给浏览器，浏览器通常将它放进 Cookie。发起请求时，由服务器返回对应session_id包含的数据。
+- 浏览器以后发送的每一个请求都会自动附上这个Cookie
 
-> 类比：你拿着取件码(session_id)，真正的东西(session)保存在服务台。
+```mermaid
+sequenceDiagram
+    participant B as 你的浏览器
+    participant S as 网站服务器
 
-**Token**：用于证明用户身份或权限的凭证，每次请求数据会携带token，在验证token后才会返回数据。JWT是常见实现。靠解密即可验证身份，属于 “无状态验证”。token存储在客户端。
+    B->>S: ① 输入账号密码，登录网站
+    S-->>B: ② 登录成功，返回 Cookie
+    Note over B: 浏览器保存 Cookie
+    B->>S: ③ 再次访问，自动携带 Cookie
+    Note over S: 验证 Cookie，识别用户身份
+    S-->>B: ④ 返回网页，无需重新登录
+```
 
-使用场合：
+> HTTP 协议本身是**无状态的（Stateless）**，服务器默认不会记住上一次请求是谁发出的。
+>
+> 服务器如何知道这四次请求来自同一个已登录的用户？一种常见解决方案就是 Cookie + Session
+>
+> | 用途         | 实际例子                           |
+> | ------------ | ---------------------------------- |
+> | 保持登录状态 | 关闭网页后重新打开，不需要再次登录 |
+> | 保存购物车   | 下次访问时还能看到之前添加的商品   |
+> | 保存个人偏好 | 语言、字体、深色模式               |
+> | 网站数据统计 | 统计访问次数、浏览行为             |
+> | 广告追踪     | 根据浏览记录推荐相关广告           |
+>
+> - **必要 Cookie**：登录、安全、购物车等基本功能。
+> - **功能 Cookie**：记住语言、界面等个人偏好。
+> - **分析 Cookie**：统计网站访问和使用情况。
+> - **广告 Cookie**：追踪浏览行为，用于个性化广告
 
-1. 简单就用cookie
-2. 要安全场景，必加session（如支付、银行）
-3. 高并发首选token
+**Session (会话)**：**服务器保存**和管理用户在一段时间内的访问状态。
 
-普通管理后台、传统网站：
+> Session可以存在 服务器内存、文件系统、MySQL、Redis等中。 （占用服务器存储）
+>
+> 如果是分布式场景，通常使用 Redis 共享 Session，让所有服务器都从 Redis 中查询 Session。但会增加网络查询、共享存储资源以及基础设施依赖。
 
-> 优先考虑 Cookie + Session + Redis，设计简单，方便强制下线。
+```sh
+# 服务器 Session 存储  (通过不同的 Session ID 区分不同的用户会话)
+session_id=abc123:
+user_id: 1001   # 后端知道了当前请求来自用户 1001，可以执行数据库查询
+username: Alice
+logged_in: true
+cart: 手机
 
-移动端、开放 API、大型微服务：
+session_id=xyz456:
+user_id: 1002
+username: Bob
+logged_in: true
+cart: 电脑
+```
 
-> 常用短期 JWT + Refresh Token。
+- 整个过程中，浏览器只需要保存 Session ID，具体的用户会话信息则保存在服务器端。
+- 发起请求携带的cookie中会有session_id
 
-要求权限立即生效、随时强制下线：
+```mermaid
+sequenceDiagram
+    participant B as 浏览器
+    participant S as 服务器
+    participant D as Session存储
 
-> Session 更直接；或者 JWT 每次仍查询黑名单/用户状态，但这样会损失“无状态”的优势。
+    B->>S: 输入账号和密码
+    Note over S: 验证账号密码
+    S->>D: 创建Session，保存用户信息
+    D-->>S: Session ID = abc123
+    S-->>B: Set-Cookie: session_id=abc123
+    Note over B: 保存Cookie
+    B->>S: 访问购物车，携带Cookie
+    S->>D: 根据abc123查找Session
+    D-->>S: 返回用户信息
+    S-->>B: 返回该用户的购物车
+```
+
+> **Session 失效：**
+>
+> - 用户主动退出登录。
+> - 超过服务器设定的会话有效期。
+> - 服务器主动销毁 Session。
+>
+> 如果浏览器删除了 Cookie，通常就无法再找到对应的 Session，但服务器中的 Session 不一定立即被删除。
+
+类比：
+
+| 酒店中的事物           | 互联网中的概念 |
+| ---------------------- | -------------- |
+| 客人                   | 用户           |
+| 酒店                   | 服务器         |
+| 房卡                   | Cookie         |
+| 房卡上的唯一编号       | Session ID     |
+| 酒店保存的入住登记信息 | Session        |
+| 退房                   | 销毁 Session   |
+| 房卡过期               | 登录凭证失效   |
+
+**JWT（JSON Web Token）：** 常用于用户身份认证和授权。
+
+客户端 (浏览器) 保存 Token。
+
+> JWT 的出现主要是为了满足分布式系统、微服务架构和跨系统认证等场景的需求。
+>
+> - JWT 可以实现 无状态认证（Stateless Authentication）：在多台服务器的本地验证JWT。
+> - JWT 的 Payload 可以包含用户信息，即用户的 ID、用户名、角色、有效期等数据，而不是仅保存在服务器上。 （普通签名 JWT 的内容是可读的，签名不等于加密）
+
+```mermaid
+sequenceDiagram
+    participant B as 客户端
+    participant S as 服务器
+
+    B->>S: 输入账号和密码
+    Note over S: 验证账号密码
+    Note over S: 生成并签名JWT
+    S-->>B: 返回JWT
+    Note over B: 保存JWT
+    B->>S: 再次访问，携带JWT
+    Note over S: 验证签名和有效期
+    Note over S: 获取用户身份信息
+    S-->>B: 返回请求的数据
+```
+
+- 服务器可以直接验证 JWT，而不必每次都查询 Session 存储。
+- 客户端通常通过 HTTP 请求头携带 JWT： `Authorization: Bearer eyJhbGciOiJIUzI1NiIs...`
+
+常见的签名 JWT 由三个部分组成：
+
+- Header（头部）：描述 Token 类型和签名算法。
+
+- Payload（载荷）：保存需要传递的用户信息和声明（Claims）
+
+  ```sh
+  {
+      "sub": "1001",   # 主体标识，例如用户 ID
+      "username": "Alice",   # 用户名，自定义字段
+      "role": "admin",       # 用户角色.  后端根据role来看请求是否被允许执行
+      "iat": 1796000000,    # Token 签发时间
+      "exp": 1796003600     # Token 过期时间
+  }
+  ```
+
+  > Header 和 Payload 使用 Base64URL 编码。
+
+- Signature（签名）：验证 JWT 是否被篡改
+
+认证对比：
+
+```mermaid
+flowchart LR
+    subgraph Session认证
+        A[客户端] -->|Session ID| B[服务器]
+        B -->|查询会话| C[(Redis或数据库)]
+        C -->|用户信息| B
+    end
+    subgraph JWT认证
+        D[客户端] -->|JWT| E[服务器]
+        E --> F[验证签名和声明]
+        F --> G[获取用户信息]
+    end
+```
+
+常见认证技术方式：
+
+```mermaid
+flowchart TD
+    A[Web身份认证] --> B[Session认证]
+    A --> C[JWT认证]
+    B --> D[Cookie存储Session ID]
+    C --> E[Cookie存储JWT]
+    C --> F[Authorization请求头携带JWT]
+```
+
+| 应用场景                   | 推荐方案                          |
+| -------------------------- | --------------------------------- |
+| 普通网站                   | Cookie + Session                  |
+| 多服务器 Web 应用          | Redis + Session 或 JWT            |
+| 前后端分离项目             | Session 或 JWT                    |
+| 微服务架构                 | JWT 常较方便                      |
+| 跨系统身份认证             | OAuth 2.0 / OIDC，常配合 JWT      |
+| 需要立即撤销登录权限的系统 | Session 或带状态检查的 Token 方案 |
+
+
 
 ## 容灾
 
