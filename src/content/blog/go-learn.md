@@ -6,8 +6,10 @@ updatedDate: "2026-09-22"
 language: zh-CN
 tags:
   - Golang
+  - 编程语言
 categories:
   - Golang
+  - 编程语言
 comments: false
 ---
 
@@ -1450,4 +1452,727 @@ func (d dog) say() {
     fmt.Println("汪汪汪")
 }
 ```
+
+
+
+## context
+
+`context` 是 Go 标准库中的一个包，用于在多个函数、goroutine 和服务之间传递**取消信号、超时时间以及请求级别的数据**。
+
+- 不是 Go 的语法关键字，而是 Go 后端开发中重要的一种机制，尤其是在 HTTP 请求、数据库操作、微服务和并发编程中
+- 把 context 理解为一个**任务生命周期管理工具**。 context 主要决定了任务**什么时候应该停止、最多能执行多久，以及携带哪些请求级别的信息**。
+
+同一个请求的 context 可以沿着后端调用链不断向下传递。如果用户突然关闭网页，或者请求已经超时，后端就没有必要继续执行相关查询。`context` 可以将取消信号传递给下游操作，让支持 context 的**操作及时停止**，避免浪费服务器资源。
+
+Go 中的 `context.Context` 本质上是一个接口：
+
+```go
+type Context interface {
+    Deadline() (deadline time.Time, ok bool) // 获取任务的截止时间
+    Done() <-chan struct{}  // 返回一个 channel，任务被取消时关闭
+    Err() error   // 获取任务被取消的原因
+    Value(key any) any  // 获取上下文中存储的数据
+}
+```
+
+创建context：
+
+- `ctx := context.Background()`  ：创建一个空的根 context，没有超时时间、不会被取消，也不携带数据。  通常用于 `main()`、初始化操作以及独立任务。
+
+- `context.WithCancel`：手动取消任务。
+
+  ```go
+  // ctx：新创建的子 context   // cancel：用于取消该 context 的函数
+  ctx, cancel := context.WithCancel(context.Background())
+  defer cancel()  // 关闭 ctx.Done() 对应的 channel，并将取消信号传递给它的子 context
+  ```
+
+- `context.WithTimeout()`：限制任务的最长执行时间
+
+  ```go
+  ctx, cancel := context.WithTimeout(
+      context.Background(),
+      3*time.Second,  // 从现在开始，最多执行多久
+  )  // 这个 context 最多有效 3 秒，之后自动取消。
+  defer cancel() // 及时释放 context 关联的资源，即使任务提前完成也应该调用
+  ```
+
+  - 如果数据库查询超过 3 秒，支持 context 取消的数据库驱动就可以中止相关操作。
+
+- `context.WithDeadline`：与 `WithTimeout()` 类似，但指定的是绝对时间。
+
+  ```go
+  ctx, cancel := context.WithDeadline(
+      context.Background(),
+      time.Now().Add(3*time.Second),
+  )  // 最晚执行到什么时间
+  defer cancel()
+  ```
+
+- `context.WithValue`：在调用链中传递请求级别的数据，例如 Request ID
+
+  ```go
+  type contextKey string
+  
+  ctx := context.WithValue(
+      context.Background(),
+      contextKey("requestID"),
+      "req-123",
+  )
+  
+  id := ctx.Value(contextKey("requestID"))
+  fmt.Println(id)
+  ```
+
+**context 控制 goroutine：**
+
+- **context 不会强制杀死 goroutine。** 它只是发送取消信号，需要 goroutine 自己监听并退出
+
+```go
+func worker(ctx context.Context) {
+    for {
+        select {
+        case <-ctx.Done():  // 当 context 被取消或者超时时，该分支就可以执行
+            fmt.Println("任务结束:", ctx.Err())
+            return
+
+        case <-time.After(time.Second):
+            fmt.Println("正在执行任务")
+        }
+    }
+}
+
+func main() {
+    ctx, cancel := context.WithTimeout(
+        context.Background(),
+        3*time.Second,
+    )  // 3s后任务超时取消
+    defer cancel()
+
+    worker(ctx)
+}
+```
+
+**context 的父子关系**
+
+- 取消信号从父 context 向子 context 传播，不会反向传播
+- 父 context 被取消，所有子 context 都会被取消。
+- 但子 context 被取消，不会影响父 context 和其他子 context。
+
+```go
+parent, cancel := context.WithCancel(
+    context.Background(),
+)
+
+child1, cancel1 := context.WithTimeout(parent, time.Second)
+child2, cancel2 := context.WithCancel(parent)
+
+defer cancel1()
+defer cancel2()
+
+cancel()
+```
+
+### 后端应用
+
+例如典型的 Handler → Service → Repository 三层架构。
+
+**Handler 层：获取 HTTP 请求的 context**
+
+```go
+func (h Handler) GetUser(c *gin.Context) {
+    ctx := c.Request.Context()
+
+    user, err := h.service.GetUser(ctx, 1)
+    // 处理返回结果
+}
+```
+
+**Service 层：继续传递 context**
+
+```go
+func (s *Service) GetUser(
+    ctx context.Context,
+    id int64,
+) (User, error) {
+    return s.repo.ByID(ctx, id)
+}
+```
+
+**Repository 层：将 context 交给数据库**
+
+```go
+func (r *Repository) ByID(
+    ctx context.Context,
+    id int64,
+) (User, error) {
+    var u User
+
+    err := r.db.QueryRowContext(
+        ctx,
+        "SELECT id, name FROM users WHERE id=$1",
+        id,
+    ).Scan(&u.ID, &u.Name)
+
+    return u, err
+}
+```
+
+这样，当客户端断开连接或者请求 context 被取消时，取消信号就可以一直传递到数据库操作。
+
+- 将 `ctx context.Context` 作为函数的第一个参数。
+- 不要随意在调用链中重新创建 `context.Background()`，否则会切断原有的取消信号。
+- 创建带有 `cancel` 函数的 context 后，确保调用 `cancel()`。
+
+
+
+
+
+## channel
+
+Channel（通道）是 Go 语言内置的一种数据类型，用于在不同 goroutine 之间进行**数据传递、通信和同步**。
+
+Go 的并发编程主要依赖两个机制：
+
+- **Goroutine**：负责并发执行任务。
+- **Channel**：负责 goroutine 之间的通信与协调。
+
+> 不要通过共享内存来通信，而要通过通信来共享内存
+
+把 Channel 理解为一个支持并发安全操作的数据传输管道：
+
+- `ch <- 10` 发送者将数据放入 channel，
+- `v:= <-ch` 接收者从 channel 中获取数据
+
+```GO
+// 
+var ch chan int
+//  使用 make() 初始化
+ch := make(chan int)
+
+ch1 := make(chan int)
+ch2 := make(chan string)
+ch3 := make(chan bool)
+ch4 := make(chan User)
+ch5 := make(chan struct{})
+```
+
+- `chan`：Go 的通道类型关键字。
+- `int`：通道中允许传递的数据类型。
+- `ch`：通道变量名
+
+```go
+// 发送数据
+ch <- 10
+// 接收数据
+value := <-ch
+// 可以只接收而不保存
+<-ch
+```
+
+- 不需要使用 `time.Sleep()` 等待子 goroutine，因为 Channel 本身就具有同步能力。
+
+```go
+// 关闭 Channel: 发送方不会再向该 Channel 发送新的数据
+close(ch)
+```
+
+
+
+**无缓冲 Channel（Unbuffered Channel）**
+
+```
+ch := make(chan int)
+```
+
+无缓冲 Channel 的容量为 0，不能暂存数据。
+
+**发送者和接收者必须配对，才能完成数据传输。**
+
+```go
+func main() {
+    ch := make(chan int)
+
+    go func() {
+        ch <- 10 
+    }()
+
+    fmt.Println(<-ch)
+}
+```
+
+- 如果没开启go，会阻塞在当前 main 的 goroutine。
+
+**有缓冲 Channel（Buffered Channel）**
+
+```go
+// Channel 最多可以暂存 3 个整数
+ch := make(chan int, 3)
+
+ch <- 10
+ch <- 20
+ch <- 30
+
+len(ch) // 当前缓冲区中的数据数量
+cap(ch) // 缓冲区的总容量
+
+fmt.Println(<-ch) // 10
+fmt.Println(<-ch) // 20
+fmt.Println(<-ch) // 30
+```
+
+只要缓冲区没有满，发送操作就不需要等待接收者。
+
+Channel 遵循 FIFO（First In First Out，先进先出）的顺序。
+
+**单向 Channel**
+
+- `chan<- int`	只发送通道
+- `<-chan int`	只接收通道
+
+核心作用是**限制操作权限，明确函数职责，在编译阶段防止错误操作**。
+
+```GO
+func producer(ch chan<- int) {
+    ch <- 100
+}
+
+func consumer(ch <-chan int) {
+    value := <-ch
+    fmt.Println(value)
+}
+
+func main() {
+    ch := make(chan int)
+
+    go producer(ch)
+    consumer(ch)
+}
+```
+
+- ch 并没有改变。如果 `producer`尝试 接收ch，会报错。
+
+| 类型         | 发送   | 接收   | close  |
+| ------------ | ------ | ------ | ------ |
+| `chan int`   | 可以   | 可以   | 可以   |
+| `chan<- int` | 可以   | 不可以 | 可以   |
+| `<-chan int` | 不可以 | 可以   | 不可以 |
+
+**close() 关闭通道**
+
+```go
+ch := make(chan int, 2)
+ch <- 10
+ch <- 20
+
+// for range 遍历 Channel
+for value := range ch {
+    fmt.Println(value)
+}
+
+close(ch)
+
+// 判断 Channel 是否关闭
+// value：接收到的数据  // ok：是否成功接收到一个实际发送的值
+value, ok := <-ch
+if !ok {
+    fmt.Println("Channel 已关闭且数据已读完")
+}
+```
+
+- 关闭 Channel 后，仍然可以读取缓冲区中剩余的数据
+- 当 Channel 已经关闭且数据全部读取完毕时，接收操作会立即返回对应类型的零值。
+
+- `range` 会不断接收 Channel 中的数据，直到 Channel 被关闭且数据全部读取完毕。
+
+  如果 Channel 没有关闭，且没有新数据，`range` 就会一直等待
+
+- 通常由发送方负责关闭 Channel，而不是接收方
+- 关闭 Channel 可以同时唤醒所有等待从该 Channel 接收数据的 goroutine.
+
+**阻塞（Blocking）**：当前操作暂时无法完成，**当前 goroutine 必须等待**，不能继续执行下一行代码。
+
+- **Channel 阻塞的是 执行该行代码的 goroutine，而不是整个程序**，也通常不会阻塞底层操作系统线程。
+- **谁执行了无法立即完成的 Channel 操作，谁就会被阻塞**
+- 正常的 Channel 阻塞不会持续占用 CPU，因为 goroutine 被挂起了，而不是不停地循环检查有没有数据
+
+> 阻塞是 goroutine 的一种执行状态，Channel 只是触发阻塞的原因。
+>
+> 哪个 goroutine 执行了无法完成的操作，哪个 goroutine 就会被挂起，直到该操作能够继续。
+
+| Channel 状态                     | 发送 `ch <- v` | 接收 `<-ch`        |
+| -------------------------------- | -------------- | ------------------ |
+| 无缓冲，没有对应的接收者或发送者 | 阻塞           | 阻塞               |
+| 有缓冲，**缓冲区为空**           | 成功           | **无发送者时阻塞** |
+| 有缓冲，缓冲区未满且有数据       | 成功           | 成功               |
+| 有缓冲，缓冲区已满               | 阻塞           | 成功               |
+| 已关闭，有剩余数据               | panic          | 成功               |
+| 已关闭，没有剩余数据             | panic          | 立即返回零值       |
+| `nil` Channel                    | 永久阻塞       | 永久阻塞           |
+
+```go
+func worker(ctx context.Context, jobs <-chan int) {
+    for {
+        select {
+        case <-ctx.Done():
+            return
+
+        case job, ok := <-jobs:
+            if !ok {
+                return
+            }
+
+            fmt.Println("处理任务:", job)
+        }
+    }
+}
+```
+
+这个 Worker 在等待任务时，可以同时监听 context 的取消信号。
+
+即使 `jobs` 中一直没有数据，只要 context 被取消，Worker 就可以退出，避免 goroutine 永久阻塞
+
+
+
+**Backpressure（背压机制）：**能够限制队列大小，避免任务无限堆积。
+
+
+
+### 后端应用
+
+Worker Pool（工作池）是 Channel 在高并发后端开发中的典型应用
+
+假设服务器有大量任务，但不希望为每一个任务都创建新的 goroutine，而是固定创建 3 个 Worker 来处理任务。
+
+- 多个 Worker 从同一个 Channel 中竞争接收任务，每个任务由其中一个 Worker 处理
+
+```go
+func worker(id int, jobs <-chan int, wg *sync.WaitGroup) {
+    defer wg.Done()
+
+    for job := range jobs {
+        fmt.Printf("Worker %d processing job %d\n", id, job)
+    }
+}
+
+func main() {
+    jobs := make(chan int, 10)
+    var wg sync.WaitGroup
+
+    // 创建 3 个 Worker
+    for i := 1; i <= 3; i++ {
+        wg.Add(1)
+        go worker(i, jobs, &wg)  // 启动并发 Worker
+    }
+    // 发送 5 个任务
+    for i := 1; i <= 5; i++ {
+        jobs <- i
+    }
+	// 通知 Worker 不再有新任务
+    close(jobs)
+    // 等待所有 Worker 完成
+    wg.Wait()
+}
+```
+
+- 这种模式可以用于秒杀订单异步处理、邮件发送、日志处理、批量数据处理以及并发数量控制
+- Channel 是进程内的内存通道，不具备消息持久化和跨服务通信能力，不能直接替代 Kafka、RabbitMQ 等消息队列
+
+|          | Channel            | Mutex                  |
+| -------- | ------------------ | ---------------------- |
+| 来源     | Go 内置类型        | `sync` 标准库          |
+| 核心用途 | 通信与同步         | 保护共享资源           |
+| 工作方式 | 发送和接收数据     | 加锁和解锁             |
+| 典型场景 | 任务分发、取消通知 | 共享变量、Map 并发读写 |
+| 常用操作 | `<-`、`close()`    | `Lock()`、`Unlock()`   |
+
+
+
+
+
+
+
+## goroutine
+
+Goroutine（协程）是由 Go Runtime 管理的**轻量级并发执行单元**。
+
+Goroutine 可以让函数与其他任务并发执行，不需要等待该函数执行结束。
+
+只需要在**函数调用前**添加 `go` 关键字。
+
+- `go` 关键字后面必须是函数或方法调用
+
+```go
+func task() {
+    fmt.Println("执行任务")
+}
+//
+go task()
+
+// 使用匿名函数创建 Goroutine
+go func() {
+    fmt.Println("执行任务")
+}()
+```
+
+注意：**main 本身就是一个 Goroutine**
+
+Go 程序启动时，Runtime 会创建 main goroutine 来执行 `main()` 函数。
+
+> 普通函数调用不会创建新的 Goroutine，只有使用 `go` 关键字才会显式启动新的 Goroutine。
+
+-  **main goroutine 执行结束后，整个 Go 程序就会退出，不会自动等待其他 Goroutine 执行完成。**
+
+Goroutine 并不是操作系统线程，而是 Go Runtime 在操作系统线程之上管理的轻量级执行单元。
+
+| 特性       | 进程 Process | 线程 Thread    | Goroutine     |
+| ---------- | ------------ | -------------- | ------------- |
+| 管理者     | 操作系统     | 操作系统       | Go Runtime    |
+| 内存空间   | 通常独立     | 共享进程内存   | 共享进程内存  |
+| 创建成本   | 高           | 较高           | 低            |
+| 切换成本   | 高           | 较高           | 通常较低      |
+| 初始栈空间 | 不直接比较   | 通常 MB 级预留 | 通常约 2 KB   |
+| 调度方式   | OS 调度      | OS 调度        | **Go 调度器** |
+
+- 使用 `go` 关键字保证的是启动并发任务，并不保证任务一定并行执行。
+
+```go
+// 控制能够同时执行 Go 用户代码的最大 CPU 并行度
+runtime.GOMAXPROCS(1)  // 设置为 1，多个 Goroutine 仍然可以并发执行，只是同一时刻最多有一个在执行 Go 用户代码
+```
+
+```mermaid
+stateDiagram-v2
+    direction TB
+
+    [*] --> Runnable: go func()
+
+    state "Runnable（可运行）" as Runnable
+    state "Running（运行中）" as Running
+    state "Waiting（阻塞等待）" as Waiting
+    state "Dead（执行结束）" as Dead
+
+    Runnable --> Running: 调度器分配执行机会
+    Running --> Runnable: 抢占或主动让出
+    Running --> Waiting: Channel / IO / Sleep / Lock
+    Waiting --> Runnable: 等待条件满足，唤醒
+    Running --> Dead: 函数执行结束
+    Dead --> [*]
+
+```
+
+- 如果 Channel 中没有数据且没有发送者，这个 Goroutine 就会进入 Waiting 状态。
+- 当其他 Goroutine 发送数据时，它会被唤醒，重新进入 Runnable 状态，等待调度器安排执行。
+
+**GMP (Goroutine Machine Processor)** 是 Go Runtime 调度 Goroutine 的核心模型
+
+**Goroutine 什么时候结束**
+
+1. 函数自然执行完毕
+2. 执行 return
+3. 收到取消信号后主动退出
+
+- **阻塞不等于结束。** 一个 Goroutine 即使永久阻塞，也依然存在，并占用一定的内存资源
+
+```mermaid
+flowchart TD
+    A["go worker()"] --> B["Goroutine 开始执行"]
+    B --> C{"入口函数是否返回？"}
+    C -->|是| D["执行剩余的 defer"]
+    D --> E["Goroutine 结束"]
+    C -->|否| F{"当前操作是否阻塞？"}
+    F -->|否| G["继续执行代码"]
+    F -->|是| H["Waiting：挂起等待"]
+    H -->|条件满足| I["Runnable：等待调度"]
+    I --> G
+    G --> C
+
+```
+
+**如何知道其他 Goroutine 已经完成任务：**
+
+> Go 没有提供类似 `goroutine.isFinished()` 的 API，也不能直接通过 `go` 关键字获取 Goroutine 对象。
+>
+> 因此，需要通过同步机制主动通知。
+
+1. `sync.WaitGroup` ：适合等待一个或多个并发任务完成。
+
+> `WaitGroup` 的本质是一个并发安全的计数器，而不是直接监控 Goroutine 的生命周期
+
+```go
+func main() {
+    var wg sync.WaitGroup
+
+    wg.Add(2)  // 将等待计数器增加 2
+
+    go func() {
+        defer wg.Done()  // 将计数器减 1
+        fmt.Println("任务 A")
+    }()
+
+    go func() {
+        defer wg.Done()
+        fmt.Println("任务 B")
+    }()
+
+    wg.Wait()  // 阻塞当前 Goroutine，直到计数器归零
+
+    fmt.Println("所有任务完成")
+}
+```
+
+- wg.Wait() 这里阻塞的 是 main goroutine。
+
+2. **使用 Channel 发送完成信号：**   除了等待任务完成，还需要获取任务的结果。
+
+> 用 `chan struct{}`，因为不需要传递具体数据，只需要通知任务已经完成
+
+```go
+func main() {
+    done := make(chan struct{})
+
+    go func() {
+        defer close(done)
+
+        fmt.Println("执行任务")
+        time.Sleep(2 * time.Second)
+    }()
+
+    <-done
+
+    fmt.Println("任务已完成")
+}
+```
+
+- 这里 main goroutine 会等待计算结果
+
+**Goroutine 如何返回结果：**
+
+> `go` 语句不是表达式，不能直接获取函数返回值
+
+一般**通过 Channel 传递**结果：
+
+```go
+func calculate() int {
+    return 100
+}
+
+func main() {
+    resultCh := make(chan int)
+
+    go func() {
+        resultCh <- calculate()
+    }()
+
+    result := <-resultCh
+    fmt.Println(result)
+}
+```
+
+如果需要同时返回结果和错误，可以**定义结构体**：
+
+```go
+type Result struct {
+    Data string
+    Err  error
+}
+
+ch := make(chan Result)
+```
+
+**如何停止 Goroutine**
+
+Go 没有提供直接从外部强制终止某个 Goroutine 的方法。
+
+通常使用  `context` 发送取消信号，让 Goroutine 主动退出。
+
+```go
+func worker(ctx context.Context) {
+    for {
+        select {
+        case <-ctx.Done():
+            fmt.Println("停止任务")
+            return
+
+        case <-time.After(time.Second):
+            fmt.Println("执行任务")
+        }
+    }
+}
+
+func main() {
+    ctx, cancel := context.WithCancel(
+        context.Background(),
+    )
+    defer cancel()
+
+    var wg sync.WaitGroup
+    wg.Add(1)
+
+    go func() {
+        defer wg.Done()
+        worker(ctx)
+    }()
+
+    time.Sleep(3 * time.Second)
+
+    cancel()  
+    // main 调用 cancel() -> ctx.Done() Channel 被关闭 -> worker 收到取消信号
+    wg.Wait()
+}
+```
+
+**Goroutine 的并发安全**
+
+多个 Goroutine 共享同一个进程的内存空间，因此可能同时修改同一个变量。 存在 **Data Race（数据竞争）**
+
+1. 使用 `sync.Mutex`
+
+```go
+var mu sync.Mutex
+var count int
+
+func increment() {
+    mu.Lock()
+    defer mu.Unlock()
+
+    count++
+}
+```
+
+2. 针对简单计数使用原子操作
+
+```go
+var count atomic.Int64
+
+count.Add(1)
+```
+
+
+
+| 错误                       | 后果             | 解决方法                 |
+| -------------------------- | ---------------- | ------------------------ |
+| main 提前结束              | 其他任务未完成   | WaitGroup                |
+| Channel 永久阻塞           | Goroutine 泄漏   | Context、Select          |
+| 并发修改共享变量           | 数据竞争         | Mutex、Atomic            |
+| 无限创建 Goroutine         | 内存及资源耗尽   | Worker Pool              |
+| 多个任务互相等待           | 死锁             | 合理设计同步机制         |
+| 不处理任务取消             | 无效任务持续执行 | Context                  |
+| Goroutine 中未恢复的 panic | 整个程序可能崩溃 | 合理的错误处理与 recover |
+
+- Goroutine 虽然轻量，但并不是没有成本。在高并发服务中仍然需要控制并发数量、任务生命周期以及资源使用。
+
+
+
+
+
+## Mutex / Atomic
+
+
+
+
+
+
+
+## WaitGroup
 

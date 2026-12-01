@@ -186,3 +186,43 @@ UE 初始化流程：
 
 通过命令队列衔接——游戏线程生产、渲染线程消费、RHI 线程落地。
 
+
+
+| 后端开发             | UE5 Gameplay 开发              |
+| -------------------- | ------------------------------ |
+| HTTP Request         | 玩家输入、碰撞、游戏事件       |
+| Router               | Enhanced Input 输入绑定        |
+| Handler / Controller | PlayerController / Character   |
+| Service              | ActorComponent / Subsystem     |
+| Interface            | UInterface                     |
+| Model / Entity       | UObject / UStruct / Actor 状态 |
+| 配置文件             | DataAsset / DataTable          |
+| Event Bus            | Delegate                       |
+| Middleware           | 部分公共逻辑、条件检查         |
+| Response             | UI、动画、音效、场景变化       |
+| Application Context  | GameInstance / World           |
+| Scheduler            | TimerManager / Tick            |
+
+
+
+
+
+| 模块     | 常用 API / 知识点                              |
+| -------- | ---------------------------------------------- |
+| 生命周期 | Constructor、BeginPlay、Tick、EndPlay          |
+| 对象创建 | SpawnActor、NewObject、CreateDefaultSubobject  |
+| 对象销毁 | Destroy、IsValid、GC                           |
+| 对象获取 | GetWorld、GetOwner、GetController              |
+| 组件     | FindComponentByClass、SetupAttachment          |
+| 类型转换 | Cast、IsA                                      |
+| 输入系统 | BindAction、AddMappingContext                  |
+| 碰撞检测 | LineTraceSingleByChannel、SweepSingleByChannel |
+| 碰撞事件 | OnComponentBeginOverlap、OnComponentHit        |
+| 定时器   | SetTimer、ClearTimer                           |
+| 事件通信 | AddDynamic、AddUObject、Broadcast              |
+| UI       | CreateWidget、AddToViewport                    |
+| 反射     | UCLASS、UPROPERTY、UFUNCTION、GENERATED_BODY   |
+| 数据容器 | TArray、TMap、TSet                             |
+| 对象引用 | TObjectPtr、TWeakObjectPtr、TSoftObjectPtr     |
+| 网络同步 | Replicated、RepNotify、RPC、HasAuthority       |
+| 数据驱动 | UDataAsset、UDataTable                         |
