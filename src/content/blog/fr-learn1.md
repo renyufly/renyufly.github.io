@@ -1,54 +1,55 @@
 ---
-title: "fr-learn1"
+title: "法语-语式时态-学习"
 description: ''
-date: "2026-12-01T11:11:25.634Z"
+date: "2026-12-01"
 updatedDate: "2026-12-01"
-draft: true
-sticky: false
-heroImage: ''
-showHeroImage: false
-tags: []
-categories: []
-series: []
-comments: true
-sidebar:
-  enable: true
-  toc: true
-  relatedPosts: true
+language: zh-CN
+tags:
+  - 法语语法
+categories:
+  - 法语语法
+comments: false
 ---
 
 # 法语语法时态-学习
 
 ## 时间轴
 
-
-
-```mermaid
-flowchart TD
-    A["Les modes et les temps"] --> B["Indicatif 直陈式"]
-    A --> C["Conditionnel 条件式"]
-    A --> D["Subjonctif 虚拟式"]
-    A --> E["Impératif 命令式"]
-    B --> F["Présent 现在"]
-    B --> G["Passé 过去"]
-    B --> H["Futur 将来"]
-    G --> I["Passé composé"]
-    G --> J["Imparfait"]
-    G --> K["Plus-que-parfait"]
-    G --> L["Passé récent"]
-    G --> M["Passé simple"]
-    G --> N["Passé antérieur"]
-    H --> O["Futur proche"]
-    H --> P["Futur simple"]
-    H --> Q["Futur antérieur"]
-    C --> R["Conditionnel présent"]
-    C --> S["Conditionnel passé"]
-    D --> T["Subjonctif présent"]
-    D --> U["Subjonctif passé"]
-    D --> V["其他文学虚拟式"]
-    E --> W["Impératif présent"]
-    E --> X["Impératif passé"]
-
+```sh
+Les modes et les temps
+语式与时态
+│
+├── Indicatif 直陈式
+│   │
+│   ├── Présent 现在
+│   │   └── Présent
+│   │
+│   ├── Passé 过去
+│   │   ├── Passé composé      复合过去时
+│   │   ├── Imparfait          未完成过去时
+│   │   ├── Plus-que-parfait    愈过去时
+│   │   ├── Passé récent       最近过去时
+│   │   ├── ⚪Passé simple       简单过去时 
+│   │   └── ⚪Passé antérieur    先过去时
+│   │
+│   └── Futur 将来
+│       ├── Futur proche       最近将来时
+│       ├── Futur simple       简单将来时
+│       └── ⚪Futur antérieur    先将来时
+│
+├── Conditionnel 条件式
+│   ├── Présent               现在时
+│   └── Passé                 过去时
+│
+├── Subjonctif 虚拟式
+│   ├── Présent               现在时
+│   ├── Passé                 过去时
+│   ├── ⚪Imparfait             未完成过去时
+│   └── ⚪Plus-que-parfait       愈过去时
+│
+└── Impératif 命令式
+    ├── Présent               现在时
+    └── ⚪Passé                 过去时
 ```
 
 ```

@@ -1,23 +1,17 @@
 ---
-title: "fr-learn2"
+title: "法语-非时态语法-学习"
 description: ''
-date: "2026-12-01T12:47:48.271Z"
+date: "2026-12-01"
 updatedDate: "2026-12-01"
-draft: true
-sticky: false
-heroImage: ''
-showHeroImage: false
-tags: []
-categories: []
-series: []
-comments: true
-sidebar:
-  enable: true
-  toc: true
-  relatedPosts: true
+language: zh-CN
+tags:
+  - 法语语法
+categories:
+  - 法语语法
+comments: false
 ---
 
-# fr-learn2
+# 法语-非时态语法-学习
 
 
 
