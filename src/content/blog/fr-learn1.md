@@ -1692,29 +1692,28 @@ Il a expliqué que la Terre tourne autour du Soleil.
 
 ```mermaid
 flowchart TD
-    A["想表达什么？"] --> B{"表达事实或叙述？"}
-    B -->|是| C{"动作时间"}
-    C -->|现在| D["Présent"]
-    C -->|过去| E{"过去动作的性质"}
-    E -->|完成事件| F["Passé composé"]
-    E -->|背景、习惯、状态| G["Imparfait"]
-    E -->|过去之前已发生| H["Plus-que-parfait"]
-    E -->|刚刚发生| I["Passé récent"]
-    C -->|将来| J{"将来动作的性质"}
-    J -->|当前计划或迹象| K["Futur proche"]
-    J -->|预测、承诺、将来事实| L["Futur simple"]
-    J -->|未来某时之前完成| M["Futur antérieur"]
-    B -->|假设、礼貌、建议| N{"是否涉及过去？"}
-    N -->|否| O["Conditionnel présent"]
-    N -->|是| P["Conditionnel passé"]
-    B -->|虚拟式触发结构| Q{"从句动作是否先于参照时间？"}
-    Q -->|否| R["Subjonctif présent"]
-    Q -->|是| S["Subjonctif passé"]
-    B -->|命令、指示| T["Impératif"]
+    A["想表达什么？<br/>选择语式 Mode"]
 
+    A --> B["Indicatif<br/>事实、叙述、判断"]
+    A --> C["Conditionnel<br/>假设、委婉、建议"]
+    A --> D["Subjonctif<br/>虚拟式触发结构"]
+    A --> E["Impératif<br/>命令、指示"]
+
+    B --> F{"时间与动作性质"}
+    F --> G["现在<br/>Présent"]
+    F --> H["过去<br/>────────<br/>事件：Passé composé<br/>背景：Imparfait<br/>更早：Plus-que-parfait<br/>刚刚：Passé récent"]
+    F --> I["将来<br/>────────<br/>计划：Futur proche<br/>预测：Futur simple<br/>先行完成：Futur antérieur"]
+
+    C --> J["当前或未来假设<br/>Conditionnel présent<br/>────────<br/>过去假设<br/>Conditionnel passé"]
+
+    D --> K["同时或后续动作<br/>Subjonctif présent<br/>────────<br/>先行或已完成动作<br/>Subjonctif passé"]
+
+    E --> L["Impératif présent"]
 ```
 
-这张图是辅助判断的简化模型。实际选择时态还需要考虑上下文、说话者的态度和固定语法结构。
+> 这张图是辅助判断的简化模型。实际选择时态还需要考虑上下文、说话者的态度和固定语法结构。
+
+
 
 ## 快速辨别法语时态
 
