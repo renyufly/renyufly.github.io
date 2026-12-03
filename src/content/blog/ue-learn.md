@@ -341,7 +341,331 @@ classDiagram
   >
   > CharacterMovementComponent 已经实现了大量常用功能，包括行走、跳跃、下落、重力、游泳、飞行，以及多人游戏中的移动预测和服务器校正。
 
+**Actor的生命周期：**
 
+```mermaid
+flowchart TD
+    A["Constructor()<br/>构造对象，设置默认属性"]
+    B["BeginPlay()<br/>进入游戏，初始化 Gameplay 逻辑"]
+    C["Tick()<br/>游戏运行期间，可每帧执行"]
+    D["EndPlay()<br/>离开游戏世界，清理 Gameplay 资源"]
+    E["BeginDestroy()<br/>进入 UObject 销毁流程"]
+    F["FinishDestroy()<br/>完成对象销毁阶段"]
+
+    A --> B
+    B --> C
+    C --> C
+    C --> D
+    D --> E
+    E --> F
+```
+
+
+
+
+
+
+
+## BP类与C++类
+
+UE5 中，**C++ 类和蓝图类（Blueprint Class，简称 BP 类）并不是两套独立的类体系，而是可以相互继承的。**
+
+在 C++ 中定义 `AWeapon`，然后在 Editor 中创建 `BP_Weapon`，本质上是在创建一个继承自 `AWeapon` 的子类。
+
+- 目的：将**底层功能逻辑与具体游戏内容分离**。
+
+实际上 BP 类由 UE 蓝图系统生成，并不需要你编写对应的 C++ 源文件。
+
+- C++ 类主要负责定义武器的通用属性、行为和功能逻辑。
+
+  定义了：
+
+  - 武器有哪些属性：伤害、弹匣容量、开火间隔。
+  - 武器有哪些行为：开火、换弹、挂接。
+  - 武器有哪些组件：Mesh 等。
+  - 武器如何进行网络同步、命中检测和伤害计算。
+
+  这些功能通常是不同武器所共有的，因此没有必要为每一把武器重新编写。
+
+-  Editor 中，可以基于 `AWeapon` 创建多个蓝图子类，然后分别配置不同的属性和资源。
+
+  ```
+  - BP_Rifle  							- BP_Pistol
+  - Parent Class: AWeapon    				- Parent Class: AWeapon
+  - Damage = 30	    					- Damage = 20
+  - MagazineCapacity = 30					- MagazineCapacity = 12
+  - FireRate = 0.1						- FireRate = 0.3
+  - Mesh = 步枪模型						 - Mesh = 手枪模型
+  ```
+
+> 以上几个 BP 类都继承了 `AWeapon` 的 `Fire()`、`Reload()` 等 C++ 功能，但拥有不同的默认属性和资源。
+>
+> 蓝图还可以配置动画、音效、粒子特效，也可以通过 Event Graph 编写额外的游戏逻辑。
+>
+> 因此，**BP 不仅仅是一个配置文件，而是一个真正的类。**
+
+| 对比             | C++ 类                     | BP 类                                    |
+| ---------------- | -------------------------- | ---------------------------------------- |
+| 创建位置         | Rider / Visual Studio      | UE Editor                                |
+| 编写方式         | C++ 源代码                 | 可视化节点、属性面板                     |
+| 文件格式         | `.h`、`.cpp`               | `.uasset`                                |
+| 能否定义属性     | 可以                       | 可以                                     |
+| 能否定义函数     | 可以                       | 可以                                     |
+| 能否实现游戏逻辑 | 可以                       | 可以                                     |
+| 能否继承 C++ 类  | 可以                       | 可以                                     |
+| **配置美术资源** | 可以，但相对繁琐           | 非常**方便**                             |
+| 执行方式         | 原生机器代码               | 蓝图逻辑通常**由蓝图虚拟机执行**         |
+| 常见职责         | **核心系统**、**通用逻辑** | **具体玩法**、**资源配置**、**参数调整** |
+
+C++ 中定义的属性在 BP 中修改，依靠 UE 反射系统。
+
+| 修饰符              | 作用                                         |
+| ------------------- | -------------------------------------------- |
+| `UPROPERTY`         | 将属性纳入 UE 反射系统                       |
+| `EditDefaultsOnly`  | 允许在类的默认属性中编辑                     |
+| `BlueprintReadOnly` | 允许蓝图逻辑读取，但不能直接通过蓝图节点赋值 |
+
+注意：在 Content Browser 中创建的 `BP_Rifle` **蓝图资产，定义的是一个类**，而不是游戏世界中的武器实例。
+
+- 同一个 BP 类可以生成多个对象，每个对象拥有独立的运行时状态.
+-  **CDO（Class Default Object，类默认对象）**。每个 `UClass` 都有对应的 CDO，用于保存类的默认属性等信息。创建实例时，UE 会利用类的默认数据进行初始化。
+
+
+
+```mermaid
+flowchart TD
+    A["AWeapon<br/>C++ 父类"] -->|继承| B["BP_Rifle<br/>蓝图子类"]
+    A -->|继承| C["BP_Pistol<br/>蓝图子类"]
+    B -->|SpawnActor| D["Rifle 实例 1"]
+    B -->|SpawnActor| E["Rifle 实例 2"]
+    C -->|SpawnActor| F["Pistol 实例 1"]
+    D --> G["Ammo = 30"]
+    E --> H["Ammo = 15"]
+    F --> I["Ammo = 12"]
+```
+
+| 操作                                  | 是否生成游戏 Actor 实例 |
+| ------------------------------------- | ----------------------- |
+| 在 Content Browser 创建 BP 类         | 否                      |
+| 编译蓝图                              | 否                      |
+| 修改 Class Defaults                   | 否                      |
+| 将 **BP 拖入关卡**                    | **是**                  |
+| 调用 `SpawnActor()`                   | 成功时是                |
+| GameMode **自动生成 Default Pawn**    | 是                      |
+| 服务器**向客户端复制 Actor**          | **满足复制条件时是**    |
+| 将 BP 类添加到 `DefaultWeaponClasses` | 否                      |
+
+| Java 后端开发             | UE5 Gameplay 开发            |
+| ------------------------- | ---------------------------- |
+| 通用业务基类              | C++ 父类                     |
+| 具体业务子类              | BP 子类                      |
+| application.yml 配置      | BP Class Defaults 的配置部分 |
+| Spring 容器创建 Bean      | UE 创建 UObject 或生成 Actor |
+| Java 反射系统             | UE 反射系统                  |
+| `Class<? extends Weapon>` | `TSubclassOf<AWeapon>`       |
+
+
+
+## 指针选择
+
+`AWeapon*` 和 `TObjectPtr<AWeapon>` 都可以指向一个武器对象，但它们属于不同的指针类型，适用于不同的场景。
+
+**通常，局部变量和函数参数使用原生指针** `AWeapon*`
+
+**长期存储的 UObject 成员变量使用** `TObjectPtr<AWeapon>`**。** （需要在 `CombatComponent` 的生命周期内持续保存武器引用，而不是在某个函数执行结束后就消失）
+
+- `AWeapon*`：C++ 原生指针。  不属于 UE 特有的语法，普通 C++ 就支持。
+
+- `TObjectPtr` 是 UE5 提供的模板类型，专门用于引用 `UObject` 及其子类的对象。它对原生指针进行了封装，使其能够更好地与 UE 的垃圾回收、对象访问追踪等机制配合。使用方式和原生指针基本一致：
+
+  ```cpp
+  AWeapon* Weapon = GetWorld()->SpawnActor<AWeapon>(WeaponClass);
+  Weapon->Fire();
+  
+  TObjectPtr<AWeapon> Weapon;
+  Weapon->Fire();
+  Weapon->Reload();
+  // 两者指向的是同一个对象
+  ```
+
+两者也可以相互转换：
+
+```cpp
+// 原生指针 → TObjectPtr
+TObjectPtr<AWeapon> Ptr = RawWeapon;
+// TObjectPtr → 原生指针
+AWeapon* Weapon = Ptr.Get();
+```
+
+- 主要涉及 UE 的垃圾回收机制（Garbage Collection，GC）。UE 中的 `UObject` 对象由引擎管理生命周期。
+
+  注意：**带有** `UPROPERTY()` **的原生指针同样可以被 UE 垃圾回收系统识别**，并不是只有 `TObjectPtr` 才支持 GC。
+
+  优势：
+
+  - 更好地支持 UE5 的增量可达性分析（Incremental Reachability Analysis）。
+  - 支持引擎的对象访问追踪机制。
+  - 支持部分编辑器环境下的延迟解析机制。
+  - 更明确地表达这是一个由 UE 管理的对象引用。
+
+  > `TObjectPtr` 不是 `std::shared_ptr`，不使用引用计数来管理对象生命周期。而且通常需要配合 `UPROPERTY()`，才能作为 GC 可追踪的强引用。
+
+| 指针类型                  | 含义               | 常见使用场景               |
+| ------------------------- | ------------------ | -------------------------- |
+| `AWeapon*`                | 原生指针           | 局部变量、函数参数、返回值 |
+| `TObjectPtr<AWeapon>`     | UE 对象指针        | 持久化**成员变量**         |
+| `TWeakObjectPtr<AWeapon>` | 弱对象指针         | 引用对象，但不阻止 GC      |
+| `TSoftObjectPtr<AWeapon>` | 软对象引用         | 按需加载资产或对象         |
+| `TUniquePtr<T>`           | 独占智能指针       | 非 UObject 对象            |
+| `TSharedPtr<T>`           | 共享智能指针       | 非 UObject 对象            |
+| `TSubclassOf<AWeapon>`    | 带类型约束的类引用 | 存储武器类，而非武器实例   |
+
+示例：
+
+```cpp
+UCLASS()
+class FPS_API UCombatComponent : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    // 函数参数：原生指针
+    void EquipWeapon(AWeapon* Weapon);
+
+    // 函数返回值：原生指针
+    AWeapon* GetEquippedWeapon() const;
+private:
+    // 成员变量：TObjectPtr
+    UPROPERTY()
+    TObjectPtr<AWeapon> EquippedWeapon;
+    // 成员容器：TObjectPtr
+    UPROPERTY()
+    TArray<TObjectPtr<AWeapon>> Inventory;
+    
+    // 类引用：TSubclassOf
+    UPROPERTY(EditDefaultsOnly)
+    TArray<TSubclassOf<AWeapon>> DefaultWeaponClasses;
+};
+```
+
+
+
+## **有效性检查函数**
+
+- **IsValid()**  ：判断一个 `UObject` 对象是否有效，即对象不为空，并且**没有被标记**为垃圾回收等**无效**状态。
+
+  > UE 有自己的对象生命周期和垃圾回收（Garbage Collection）机制。指针不为空 `nullptr`，不代表对应的 UE 对象仍然处于有效状态。
+
+- **IsA()** : 判断一个对象是否属于指定类或其子类。
+
+  ```CPP
+  if (Weapon->IsA<ARifle>())
+  {
+      // 这是一把步枪
+  }
+  // --- JAVA
+  if (weapon instanceof Rifle) {
+  }
+  ```
+
+- **check()、ensure()：断言宏机制**
+
+  ```cpp
+  check(Weapon != nullptr);
+  ```
+
+  > 宏可以利用预处理器获取：
+  >
+  > | 宏相关信息    | 作用                         |
+  > | ------------- | ---------------------------- |
+  > | `__FILE__`    | 当前源代码文件               |
+  > | `__LINE__`    | 当前代码行号                 |
+  > | `#Expression` | 将表达式转换成字符串         |
+  > | `#if`         | 根据构建配置控制代码是否编译 |
+
+- **HasAuthority()：网络角色检查机制**
+
+  > 背后并没有进行一次网络请求，也没有向服务器询问权限。
+  >
+  > 本质上只是读取当前 Actor 的网络状态，并进行枚举值比较。
+
+- **IsValidIndex()：容器边界检查机制**
+
+  
+
+## **回调函数（Callback Function）**
+
+**回调函数就是提前定义好一个函数，将它交给其他代码或框架，在特定事件发生时，由对方调用这个函数。**
+
+- 框架设计思想：**Inversion of Control（控制反转）**
+
+```mermaid
+flowchart LR
+    A[业务代码] -->|注册或重写| B[框架]
+    B -->|事件触发时回调| A
+```
+
+普通函数是你主动调用别人，回调函数是你提前告诉别人什么时候需要调用你提供的函数。
+
+- 没有立即执行 `SayHello()`，而是将函数注册到某个系统中，等到特定条件满足时，由系统调用。
+
+> 回调函数并不是一种特殊的函数类型，而是函数的一种使用方式。
+
+回调函数的主要价值在于：
+
+- **解耦（Decoupling）：** 事件系统不需要了解具体业务逻辑。
+- **事件驱动（Event-driven）：** 特定事件发生时执行相应逻辑。
+- **扩展性（Extensibility）：** 可以注册不同的函数来实现不同的行为。
+- **控制反转（Inversion of Control）：** 将函数的调用时机交给其他代码或框架控制。
+
+注意，回调函数不一定是异步的，也不一定涉及多线程。它完全可以同步执行。
+
+
+
+| 回调机制           | 注册或定义方式    | 谁负责调用     | 触发时机       |
+| ------------------ | ----------------- | -------------- | -------------- |
+| Input Callback     | `BindAction()`    | Enhanced Input | 玩家输入       |
+| RepNotify          | `ReplicatedUsing` | 网络复制系统   | 属性复制更新   |
+| Lifecycle Hook     | `override`        | UE Engine      | 生命周期事件   |
+| Delegate           | `Bind` / `Add`    | 委托触发方     | 自定义事件     |
+| Timer Callback     | `SetTimer()`      | TimerManager   | 定时器到期     |
+| Collision Callback | `AddDynamic()` 等 | 碰撞事件系统   | 碰撞或重叠事件 |
+
+虽然底层实现方式不同，但设计思想是相似的：你提供业务逻辑，其他系统负责在合适的时候调用。
+
+
+
+## **Delegate：委托机制**
+
+UE 还提供了一套专门用于回调和事件通知的机制，叫作 Delegate（委托）。
+
+例如，角色死亡时通知其他系统：
+
+```
+DECLARE_MULTICAST_DELEGATE(FOnPlayerDeath);
+```
+
+定义委托成员：
+
+```
+FOnPlayerDeath OnPlayerDeath;
+```
+
+注册回调：
+
+```
+OnPlayerDeath.AddUObject(
+    this,
+    &ThisClass::HandlePlayerDeath
+);
+```
+
+触发事件：
+
+```
+OnPlayerDeath.Broadcast();
+```
+
+此时，所有绑定到这个多播委托上的有效回调都可以被调用。
 
 
 
@@ -382,6 +706,127 @@ classDiagram
 | 摄像机                 | 通常不负责玩家画面         | 本地控制         |
 | HUD                    | 提供权威业务数据           | 本地渲染         |
 | 动画、音效、特效       | 提供必要的状态或事件       | 本地播放         |
+
+**UE 多人游戏中的 Actor 复制，本质上是在不同机器上维护同一个逻辑 Actor 的多个本地实例，并由服务器同步需要复制的状态。指针只是各自机器访问本地实例的方式。**
+
+```mermaid
+flowchart LR
+    subgraph Server["Server（独立内存空间）"]
+        direction TB
+        SI["Inventory<br/>AWeapon* 指针<br/>0x1000"]
+        SW["Rifle Actor 实例<br/>地址：0x1000<br/>Ammo = 30<br/>权威实例"]
+        SI -->|指向| SW
+    end
+
+    subgraph Client["Client（独立内存空间）"]
+        direction TB
+        CI["Inventory<br/>AWeapon* 指针<br/>0x8000"]
+        CW["Rifle Actor 实例<br/>地址：0x8000<br/>Ammo = 30<br/>复制实例"]
+        CI -->|指向| CW
+    end
+
+    SW -.->|Actor Replication| CW
+    SI -.->|属性复制：网络对象标识| CI
+```
+
+- 两端的 `Inventory` 都存储指针，分别指向各自内存中的武器实例。
+- 网络复制传输的是对象标识和需要同步的属性，而不是内存地址。
+- 两个武器实例在物理上是不同的对象，但在游戏逻辑上代表同一把武器。
+
+
+
+服务器**本身也是在运行一个 UE 游戏程序**，只不过 Dedicated Server（专用服务器）通常**不负责画面渲染**。
+
+它同样拥有自己的：
+
+- UWorld（游戏世界）
+- Character（角色）
+- CombatComponent（战斗组件）
+- Weapon Actor（武器实例）
+- 碰撞检测、物理系统、游戏逻辑
+- 网络复制系统
+
+服务器和客户端分别拥有独立的运行时内存。
+
+- Dedicated Server 运行游戏逻辑, 不渲染画面。 （ **在内存中持续运行游戏世界的实时后端服务**）
+
+  ```sh
+  客户端输入
+      ↓
+  网络通信 / RPC
+      ↓
+  服务器 Gameplay 逻辑
+      ↓
+  修改内存中的 Actor 状态
+      ↓
+  Replication
+      ↓
+  客户端更新游戏世界
+  ```
+
+  服务器还会持续运行游戏循环，而不是只有收到请求时才执行逻辑。
+
+- Client 运行游戏逻辑并渲染画面
+
+服务器上的武器对象保存在**服务器进程的 RAM（运行内存）中**，而不是数据库或者硬盘中。
+
+客户端上的武器对象则保存在客户端进程的内存中。
+
+两者是同一个游戏实体对应的不同本地实例。
+
+
+
+**游戏对象的存在（Object）和游戏对象的画面渲染（Rendering）是两回事。**
+
+一把武器不仅包含用于展示的 Mesh，还包含大量 Gameplay 数据和逻辑。
+
+- 服务器虽然不需要将武器绘制到屏幕上，但仍然需要使用武器对象中的数据和逻辑。
+
+
+
+在 UE5 多人游戏中，**服务器本身就拥有每个玩家对应的 Character Actor，并在自己的游戏世界中维护这些角色的位置、旋转、速度等状态。 **  （游戏服务器通常不需要每次移动都将玩家坐标写入数据库，而是直接更新服务器内存中的角色状态。）
+
+服务器不需要通过画面识别玩家的位置。位置本身就是 Actor 的属性数据。
+
+```mermaid
+flowchart TD
+    A[玩家按下 W 键]
+    B[Enhanced Input]
+    C[输入回调函数]
+    D["AddMovementInput()"]
+    E[CharacterMovementComponent]
+    F[客户端预测移动]
+    G[发送移动数据给服务器]
+    H[服务器模拟并验证移动]
+    I[更新服务器角色位置]
+    J[同步给其他客户端]
+    K[其他客户端更新角色位置]
+
+    A --> B --> C --> D --> E
+    E --> F
+    E --> G --> H --> I --> J --> K
+```
+
+-  **如果客户端和服务器计算的位置不一致呢,** 就涉及 **Server Correction（服务器校正）**
+
+> 对于普通的 `ACharacter` 移动，**绝大部分基础网络移动机制 UE 已经帮你实现了**.
+>
+> 多人游戏中实现基本的网络移动，不需要自己编写 Socket 通信、坐标同步、客户端预测等底层代码。
+
+
+
+## **角色网络角色（Network Role）**
+
+**Authority（权威实例）**
+服务器维护的角色，负责最终的游戏状态判定。
+
+**AutonomousProxy（自主代理）**
+客户端自己控制的角色，可以接收输入、预测移动，并向服务器发送移动请求。
+
+**SimulatedProxy（模拟代理）**
+客户端看到的其他玩家，主要根据服务器同步的数据更新状态。
+
+
 
 
 

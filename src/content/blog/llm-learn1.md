@@ -1,8 +1,8 @@
 ---
-title: "LLM&Agent学习(1)"
+title: "LLM&Agent岗位路线"
 description: ''
 date: "2026-10-17"
-updatedDate: "2026-10-17"
+updatedDate: "2026-12-02"
 language: zh-CN
 tags:
   - LLM
@@ -13,7 +13,7 @@ categories:
 comments: false
 ---
 
-# LLM&Agent学习(1)
+# LLM&Agent岗位路线
 
 Input -> Tokenizer -> Token：模型读写文字时使用的基本单位 -> LLM 处理 -> 生成输出（自然语言回答 or 工具调用指令）
 
@@ -291,6 +291,739 @@ LLM 方向：
 - 评测防作弊、Agent评测
 - 推理优化：Training-free   [ KVCache淘汰策略 ]  [ 投机解码 ]
 - 轻量级后训练：避免reward hacking、小模型激发能力、高效蒸馏
+
+
+
+
+
+## 大模型推理
+
+大模型推理引擎开发（LLM Inference Engine）和大模型推理系统开发（LLM Serving）。
+
+| 排名 | 实习岗位方向                        | 转型难度 | 后端知识复用程度 |
+| ---- | ----------------------------------- | -------- | ---------------- |
+| 1    | 大模型推理服务开发（LLM Serving）   | ★★★      | 极高             |
+| 2    | 大模型评测工程                      | ★★★      | 高               |
+| 3    | AI Infra / 大模型平台开发           | ★★★      | 高               |
+| 4    | 大模型推理引擎开发                  | ★★★★     | 中高             |
+| 5    | 大模型数据工程                      | ★★★      | 高               |
+| 6    | 大模型量化与压缩                    | ★★★★     | 中低             |
+| 7    | 大模型微调与后训练（Post-training） | ★★★★     | 低               |
+| 8    | 分布式训练框架开发                  | ★★★★★    | 中高             |
+| 9    | GPU 算子优化                        | ★★★★★    | 中               |
+| 10   | AI 编译器开发                       | ★★★★★    | 中               |
+| 11   | 强化学习算法研究                    | ★★★★★    | 低               |
+| 12   | 大模型预训练算法研究                | ★★★★★    | 低               |
+| 13   | 大模型架构研究                      | ★★★★★    | 低               |
+
+> 面向 **AI Infra、大模型推理系统、推理优化、分布式推理与训练** 
+
+```
+AI Infra / MLSys
+大模型基础设施与机器学习系统
+
+集群与服务层
+Kubernetes · Ray · 模型部署 · 资源调度
+
+分布式系统层
+分布式推理 · 分布式训练 · 训推协同
+
+模型引擎层
+vLLM · SGLang · Megatron · DeepSpeed
+
+计算框架层
+PyTorch · Runtime · Autograd
+
+算子与编译器层
+CUDA · Triton · CUTLASS · MLIR
+
+硬件与通信层
+GPU · HBM · PCIe · NVLink · RDMA
+
+计算机基础层
+C++ · 操作系统 · 网络 · 体系结构 · 并发
+```
+
+
+
+```
+第一阶段：计算机系统基础
+C++、Python、OS、网络、并发、体系结构
+第二阶段：大模型基础
+PyTorch、Transformer、Attention、KV Cache
+第三阶段：GPU 与高性能计算
+CUDA、GPU 架构、Roofline Model
+第四阶段：单机推理优化
+PagedAttention、FlashAttention、Batching
+第五阶段：推理引擎源码
+nano-vllm、vLLM、SGLang
+第六阶段：分布式计算
+NCCL、模型并行、Ray、PD 分离
+第七阶段：分布式训练
+DDP、FSDP、ZeRO、Megatron-LM
+第八阶段：选择专项深入
+
+AI Infra 集群调度
+推理引擎优化
+分布式训练优化
+RL Infra 训推协同
+GPU 算子与编译器
+MLSys 系统研究
+```
+
+**计算机系统基础**
+
+C++、Python、操作系统、网络、并发、计算机体系结构、分布式系统
+
+> 能独立编写一个 C++ 多线程任务队列或线程池，能够阅读普通 C++ 工程源码，能够理解 CUDA C++ 代码
+>
+> 能够阅读 vLLM、nano-vllm 中的 Python 代码，并独立编写异步推理请求压测程序。
+>
+> 能回答常见面试八股，能将这些知识与 GPU 内存管理、推理请求调度和分布式通信联系起来。
+>
+> 例如理解为什么 PagedAttention 借鉴操作系统分页思想，以及为什么分布式推理需要考虑通信开销。
+
+**深度学习与大模型基础**  ⭐
+
+PyTorch、Transformer、模型推理
+
+> 矩阵乘法 张量运算 梯度, 链式法则 前向传播 反向传播 SGD, AdamW Softmax FP32, FP16, BF16
+>
+> > 不需要系统学习完整的机器学习课程，也不需要优先学习 SVM、决策树、随机森林、CNN、GAN、扩散模型等与目标岗位关联较弱的内容
+>
+> 能使用 PyTorch 独立编写一个简单 Transformer 模型，并在 GPU 上完成前向推理。
+>
+> **Transformer 核心学习**：
+>
+> 给定一个模型的层数、Attention Head 数量、Hidden Size、序列长度和数据类型，你能够推导 Attention 的张量维度、计算复杂度、模型权重显存占用以及 KV Cache 显存占用。
+>
+> 能够解释为什么 Prefill 通常更偏向计算密集，而 Decode 在常见小批量场景下更偏向访存密集。
+
+**GPU 与 CUDA 基础**
+
+GPU 架构、CUDA 编程、性能分析
+
+> > 不应聘 CUDA 算子开发工程师，那么不需要掌握极致的矩阵乘法优化。
+>
+> GPU：
+>
+> | 知识                    | 掌握程度           |
+> | ----------------------- | ------------------ |
+> | SM、Warp、Block、Grid   | 熟练解释           |
+> | SIMT                    | 理解执行机制       |
+> | Tensor Core             | 理解用途           |
+> | Register、Shared Memory | 理解区别           |
+> | Global Memory、HBM      | 理解带宽与延迟     |
+> | GPU Cache               | 理解基本结构       |
+> | PCIe、NVLink            | 理解通信差异       |
+> | Warp Divergence         | 理解性能影响       |
+> | Occupancy               | 理解影响因素       |
+> | Roofline Model          | 能用于判断性能瓶颈 |
+>
+> | 知识                   | 掌握程度                        |
+> | ---------------------- | ------------------------------- |
+> | CUDA Kernel            | 能独立编写                      |
+> | Thread Indexing        | 熟练掌握                        |
+> | cudaMalloc、cudaMemcpy | 熟练使用                        |
+> | Shared Memory          | 能在简单算子中使用              |
+> | Thread Synchronization | 理解并正确使用                  |
+> | CUDA Stream            | 理解异步执行                    |
+> | CUDA Event             | 能进行计时                      |
+> | CUDA Graph             | 理解减少 Launch Overhead 的原理 |
+> | Memory Coalescing      | 能解释并进行简单优化            |
+> | Bank Conflict          | 理解基本原理                    |
+>
+> 能使用 Nsight Systems 或 PyTorch Profiler 分析至少一次 GPU 执行过程即可。
+
+> CUDA编程实践：
+>
+> - Vector Addition  理解 Kernel Launch、线程索引和 GPU 内存操作。
+>
+> - Parallel Reduction  理解 Shared Memory、线程同步与并行归约。
+>
+> - Matrix Multiplication  实现 Naive GEMM 和 Shared Memory Tiling GEMM，对比性能。
+>
+> - Softmax Kernel  理解数值稳定性、归约、访存开销和算子融合思想
+>
+
+**大模型推理系统** ⭐
+
+KV Cache、Batching、Attention、vLLM
+
+> | 知识                      | 需要达到的程度                             |
+> | ------------------------- | ------------------------------------------ |
+> | Prefill / Decode          | 能分析计算和访存瓶颈                       |
+> | KV Cache                  | 能解释原理、计算显存                       |
+> | PagedAttention            | 能解释并实现简化版本的分页缓存管理         |
+> | Continuous Batching       | 能独立实现简化调度器                       |
+> | Static / Dynamic Batching | 能比较优缺点                               |
+> | Prefix Caching            | 能解释并实现基本缓存复用                   |
+> | RadixAttention            | 理解 Radix Tree 如何管理共享前缀           |
+> | Chunked Prefill           | 能解释如何减少调度干扰                     |
+> | FlashAttention            | 理解分块计算、Online Softmax 和 IO 优化    |
+> | CUDA Graph                | 理解为什么适合 Decode                      |
+> | Speculative Decoding      | 理解 Draft、Target、验证与接受率           |
+> | 模型量化                  | 理解 INT8、INT4、FP8、AWQ、GPTQ 的基本思想 |
+> | PD 分离                   | 能画出系统架构并解释收益与代价             |
+> | 推理性能指标              | 能独立进行 Benchmark                       |
+>
+> - 不需要通读 vLLM 或 SGLang 的全部源码。
+>
+>   优先阅读以下核心模块：
+>
+> ```
+> API Server 请求接收与流式输出
+> ↓
+> Engine / Engine Core
+> 推理主循环
+> ↓
+> Scheduler 、 KV Cache Manager
+> 请求调度		显存与缓存管理
+> ↓
+> Model Runner / Worker
+> 模型执行与 GPU 管理
+> ↓
+> Attention Backend / Sampler
+> Attention 计算与 Token 采样
+> ```
+>
+> 源码阅读验收标准： 给定一个用户推理请求，能够说明它如何进入系统、排队、分配 KV Cache、进行 Prefill、执行 Decode，最后生成并返回 Token。
+>
+> 能找到对应源码位置，并修改其中一个模块。
+
+**分布式推理与训练 ** （先掌握原理）
+
+NCCL、TP、PP、DP、FSDP、ZeRO
+
+> 不要求你能够独立训练千亿参数模型，也不要求你有大型 GPU 集群的使用经验。
+>
+> 分布式通信：
+>
+> | 知识           | 掌握程度                 |
+> | -------------- | ------------------------ |
+> | AllReduce      | 能画图解释               |
+> | AllGather      | 能画图解释               |
+> | ReduceScatter  | 能画图解释               |
+> | All-to-All     | 理解 MoE 通信场景        |
+> | Broadcast      | 理解用途                 |
+> | Ring AllReduce | 理解基本流程             |
+> | NCCL           | 能运行简单通信程序       |
+> | RDMA           | 理解为什么能降低通信开销 |
+> | NVLink / PCIe  | 理解带宽差异             |
+> | 通信计算重叠   | 理解基本思想             |
+>
+> 分布式推理与训练：
+>
+> | 知识                     | 掌握程度                       |
+> | ------------------------ | ------------------------------ |
+> | DP                       | 理解数据并行                   |
+> | TP                       | 能解释矩阵如何切分             |
+> | PP                       | 理解模型分层和 Pipeline Bubble |
+> | EP                       | 理解 Expert 分布与通信         |
+> | SP / CP                  | 知道解决什么问题               |
+> | DDP                      | 理解梯度同步，能运行示例       |
+> | ZeRO-1/2/3               | 能解释分别切分什么             |
+> | FSDP                     | 理解参数分片和通信             |
+> | Activation Checkpointing | 理解计算换显存                 |
+> | PD 分离                  | 能解释系统设计                 |
+> | Ray                      | 能使用 Task 和 Actor           |
+> | Kubernetes               | 能部署基本容器服务             |
+>
+> **验收标准：** 能够回答以下问题。
+>
+> - 为什么一个模型需要多个 GPU？
+> - TP、PP、DP 分别解决什么问题？
+> - 为什么增加 GPU 数量不一定线性提高性能？
+> - ZeRO 如何降低训练显存占用？
+> - 为什么 MoE 需要 All-to-All？
+> - 分布式推理为什么可能受网络带宽限制？
+>
+> > 如果有两张 GPU，可以实际运行 TP=2 推理和 DDP 训练实验。如果没有，也不必因此推迟。
+
+**两个实战项目**
+
+轻量推理引擎 + 真实推理系统优化
+
+- 项目一：从零实现轻量级大模型推理引擎   —— 证明理解推理引擎
+
+  > 参考仓库：nano-vllm。
+  >
+  > 目标不是简单复制 nano-vllm，而是参考其设计，理解并独立实现关键机制
+
+  > 做到什么程度就可以结束？
+  > - 能够在 GPU 上正常运行真实模型。
+  > - 有清晰的系统架构图。
+  > - 有核心模块的独立实现。
+  > - 有可复现的性能测试。
+  > - 能解释每个设计决策。
+  > - 有完整的 GitHub README。
+
+- （可选）项目二：基于 vLLM / SGLang 的推理系统优化   —— 解决真实工程问题
+
+  > 优化方向	难度	推荐程度 
+  > 请求调度策略优化	★★★	★★★★★
+  > Prefix Cache 感知路由	★★★	★★★★★
+  > KV Cache 淘汰策略优化	★★★★	★★★★★
+  > Chunked Prefill 策略优化	★★★★	★★★★
+  > PD 分离与通信优化	★★★★★	★★★★
+  > Speculative Decoding 优化	★★★★	★★★★
+  > 多模型 GPU 资源调度	★★★★	★★★★
+  > CUDA 算子优化	★★★★★	★★★
+
+  > 能在面试中完整回答：
+  >
+  > 1. 为什么选择这个优化问题？
+  > 2. 如何证明它确实是性能瓶颈？
+  > 3. 原始框架是如何实现的？
+  > 4. 你修改了哪些代码？
+  > 5. 为什么你的设计可能有效？
+  > 6. 如何保证实验公平？
+  > 7. 哪些场景有效，哪些场景无效？
+  > 8. 引入了哪些新的问题？
+
+- 如果选择分布式训练项目，可以使用同一个小型 Transformer 模型，对比 DDP、FSDP、ZeRO、Gradient Checkpointing 等技术的显存占用、训练吞吐量、通信时间和扩展效率。
+
+
+
+**论文只需要优先阅读这几篇**
+
+| 论文                      | 阅读要求                 |
+| ------------------------- | ------------------------ |
+| Attention Is All You Need | 理解 Transformer 架构    |
+| FlashAttention            | 理解 IO 优化思想         |
+| PagedAttention / vLLM     | 精读                     |
+| Orca                      | 理解 Continuous Batching |
+| SGLang                    | 理解 RadixAttention      |
+| Sarathi-Serve             | 理解 Chunked Prefill     |
+| DistServe                 | 理解 PD 分离             |
+| ZeRO                      | 理解训练显存分片         |
+| Megatron-LM               | 理解 Tensor Parallelism  |
+
+
+
+**简历投递与面试**
+
+持续进行
+
+算法题、八股复习、项目复盘、针对性补充
+
+- 开始投递：已掌握计算机基础、Transformer、CUDA 基础，Mini-vLLM 已经能够运行模型和实现基本 KV Cache。
+- Mini-vLLM 完成，有 Benchmark，能够解释核心推理优化技术
+
+```
+C++ / Python / 计算机基础
+           v
+PyTorch / Transformer / KV Cache
+           v
+GPU 架构 / CUDA 基础
+           v
+PagedAttention / FlashAttention / Continuous Batching / 推理调度
+           v
+项目一：Mini-vLLM
+           +--------> 开始投递实习
+           |
+           v
+分布式通信 / 模型并行 / NCCL
+           v
+项目二：vLLM 调度策略优化
+           v
+大量投递 + 针对面试补充知识
+```
+
+
+
+> | 时不学                         | 原因                     |
+> | ------------------------------ | ------------------------ |
+> | C++ 高级模板元编程             | 投入产出比低             |
+> | Linux 内核源码                 | 超出多数入门岗位要求     |
+> | 完整机器学习理论               | 与推理系统关联较弱       |
+> | 大模型预训练算法               | 不是当前求职主线         |
+> | PPO、GRPO 数学推导             | 非 RL Infra 岗位暂不需要 |
+> | CUDA 汇编与极致算子优化        | 属于专项岗位             |
+> | LLVM、MLIR、TVM 源码           | 属于 AI 编译器专项       |
+> | Kubernetes 全部组件源码        | 使用与基本调度原理优先   |
+> | NCCL 全部源码                  | 先掌握集合通信           |
+> | vLLM 全部源码                  | 只阅读核心执行链路       |
+> | Megatron 全部源码              | 先理解分布式训练原理     |
+> | Redis、MySQL 深层源码          | 对当前主攻方向优先级较低 |
+> | RAG、Agent、Prompt Engineering | 与推理基础设施主线不同   |
+
+
+
+### AI Infra整体岗位方向
+
+AI Infra 实际上是一个广义概念，下面的很多岗位都可以归属于 AI Infra。
+
+```mermaid
+flowchart TD
+    A["AI 应用层<br/>Agent、RAG、智能助手、业务系统"]
+    B["AI Infra / 大模型平台<br/>GPU 集群、资源调度、部署、监控、容错"]
+
+    C1["推理服务系统<br/>请求路由、负载均衡、弹性扩容"]
+    C2["训练系统<br/>训练任务、数据加载、Checkpoint"]
+
+    D1["推理引擎与优化<br/>vLLM、KV Cache、Batching"]
+    D2["分布式训练框架<br/>Megatron、FSDP、ZeRO"]
+
+    E["RL Infra / 训推一体化<br/>Rollout、权重同步、训推协同"]
+
+    F["分布式通信与计算运行时<br/>NCCL、PyTorch、RDMA、CUDA Runtime"]
+
+    G["GPU 算子优化 / AI 编译器<br/>CUDA、Triton、CUTLASS、MLIR"]
+
+    H["硬件层<br/>GPU、Tensor Core、HBM、NVLink"]
+
+    A --> B
+    B --> C1
+    B --> C2
+
+    C1 --> D1
+    C2 --> D2
+
+    D1 <--> E
+    D2 <--> E
+
+    D1 --> F
+    D2 --> F
+    E --> F
+
+    F --> G
+    G --> H
+```
+
+
+
+1. AI Infra / 大模型基础设施开发：**让大量 GPU 资源得到高效、稳定、可靠的使用。**
+
+   > 后端开发 + 云原生 + 分布式系统
+   >
+   > - 日常工作：GPU 集群管理、资源调度、模型部署、任务管理
+   > - 解决的问题：GPU 利用率低、资源争抢、任务失败、服务不稳定
+   > - 优化指标：GPU 利用率、任务等待时间、资源成本、可用性
+   >
+   > 典型工作任务：
+   > - 开发 GPU 集群调度系统。
+   > - 实现模型训练任务的自动恢复。
+   > - 根据业务流量自动扩缩容推理实例。
+   > - 实现 GPU 资源隔离和多租户管理。
+   > - 优化模型加载速度与冷启动时间。
+   > 适合项目： 基于 Kubernetes、Ray、vLLM 的 GPU 推理服务调度平台。
+
+2. 大模型推理服务开发（LLM Serving）：**让大量用户能够低延迟、高吞吐地访问大模型**
+
+   > 高并发后端 + 分布式系统 + 大模型推理
+   >
+   > - 日常工作：请求路由、负载均衡、模型服务部署  （多个推理实例之上的服务与调度系统）
+   > - 解决的问题：高并发、排队延迟、实例负载不均衡
+   > - 核心技术：vLLM、SGLang、Ray Serve、Kubernetes
+   >   优化指标：TTFT、TPOT、P99、Goodput、服务成本
+   >
+   > 典型工作任务：
+   >
+   >   实现 Prefix Cache 感知路由，将具有相同前缀的请求尽量分配到已有缓存的推理实例，从而减少重复计算。
+   >
+   > 适合项目： 多实例大模型推理服务与缓存感知请求路由系统
+
+3. 大模型推理引擎开发（Inference Engine）：**让模型在 GPU 上更加高效地执行推理**
+
+   > 系统开发 + 内存管理 + 调度算法
+   >
+   > - 日常工作：推理框架开发、缓存管理、请求调度 （主要修改 vLLM、SGLang 等框架内部的实现）
+   > - 解决的问题：显存浪费、吞吐量低、调度效率低
+   >
+   > 典型工作任务：
+   >
+   > - 实现新的 KV Cache 分配策略。
+   > - 优化 Continuous Batching 调度器。
+   > - 实现 Chunked Prefill。
+   > - 支持新的模型架构。
+   > - 优化 CUDA Graph 的使用。
+   > - 降低 CPU 调度开销。
+   >
+   > **适合项目：** Mini-vLLM + vLLM 调度策略优化
+
+4. 大模型推理优化（Inference Optimization）：**在保证模型质量满足要求的前提下，让推理更快、更省显存、更便宜**
+
+   > 性能工程 + 高性能计算 + 模型算法
+   >
+   > - 推理优化并不是一个单独的技术层，而是横跨多个层次：
+   > - 日常工作：Profiling、瓶颈分析、性能实验、源码优化
+   > - 解决的问题	GPU 空闲、访存瓶颈、计算效率低
+   > - 核心语言	C++、Python、CUDA、Triton
+   >   核心技术	Nsight、vLLM、FlashAttention、量化
+   >   优化指标	延迟、吞吐量、显存、带宽利用率
+   >   CUDA 要求	视优化层次而定
+   >
+   > ```
+   > 模型算法级优化（偏算法研究）
+   > 量化、投机解码、蒸馏、稀疏化
+   > |
+   > 推理引擎级优化  -- 偏系统开发
+   > KV Cache、Batching、调度策略
+   > |
+   > 分布式系统级优化
+   > PD 分离、通信重叠、模型并行
+   > 偏分布式系统
+   > |
+   > GPU 算子级优化
+   > FlashAttention、GEMM、Kernel Fusion
+   > 偏高性能计算
+   > 
+   > ```
+   >
+   > 适合项目： vLLM 调度优化、KV Cache 优化、Speculative Decoding 实验、量化性能分析。
+   >
+   > 与推理引擎开发相比，推理优化更加注重性能瓶颈分析、实验设计和优化效果
+
+5. 分布式推理开发（Distributed Inference）：**让多张 GPU、多台服务器协同完成模型推理**
+
+   > 分布式系统 + GPU 通信 + 模型并行
+   >
+   > - 日常工作	多卡推理、跨节点推理、模型切分
+   >   解决的问题	单卡显存不足、跨卡通信开销、扩展效率低
+   >   核心语言	Python、C++、CUDA
+   >   核心技术	NCCL、RDMA、NVLink、vLLM、SGLang
+   >   核心知识	TP、PP、DP、EP、PD 分离
+   >
+   > 典型工作任务：
+   > - 优化 Tensor Parallelism 的通信开销。
+   > - 实现跨服务器的 KV Cache 传输。
+   > - 优化 MoE 模型的 Expert Parallelism。
+   > - 实现 Prefill 和 Decode 分离部署。
+   > - 优化多 GPU 的负载均衡。
+   > 适合项目： 多卡模型并行实验、PD 分离推理系统、分布式 KV Cache 管理。
+   >
+   > 相比单机推理引擎，这个方向更重视网络通信、分布式调度和硬件拓扑
+
+6. 分布式训练开发（Training Infra）：**让大量 GPU 高效、稳定地协同训练大模型**
+
+   > 深度学习框架 + 分布式计算 + 高性能通信
+   >
+   > - 日常工作	分布式训练框架、显存优化、通信优化
+   >   解决的问题	训练速度慢、显存不足、训练中断
+   >   核心语言	Python、C++、CUDA
+   >   核心技术	PyTorch、Megatron-LM、DeepSpeed、FSDP
+   >   核心知识	DDP、ZeRO、模型并行、梯度同步
+   >   优化指标	MFU、训练吞吐量、扩展效率、训练成本
+   >
+   > 典型工作任务：
+   > - 优化梯度同步与计算的重叠。
+   > - 减少训练显存占用。
+   > - 优化 Pipeline Bubble。
+   > - 实现分布式 Checkpoint。
+   > - 提高千卡训练的稳定性。
+   > - 优化 MoE 模型训练通信。
+   >
+   > 适合项目： DDP、FSDP、ZeRO 的训练性能与显存对比，以及通信瓶颈优化。
+   >
+   > > 分布式训练工程师 - 关注如何高效完成训练
+   > >
+   > > 大模型训练算法工程师 - 如何通过训练提升模型能力
+
+7. RL Infra / 训推一体化开发：**让大模型强化学习与后训练过程高效运行**
+
+   > 分布式训练 + 推理系统 + 强化学习
+   >
+   > - 日常工作	Rollout 调度、权重同步、训推协同
+   >   解决的问题	生成速度慢、GPU 空闲、训推资源冲突
+   >   核心语言	Python、C++
+   >   核心技术	verl、Ray、vLLM、SGLang、FSDP
+   >   核心知识	GRPO、PPO、Rollout、异步强化学习
+   >
+   > 典型工作任务是解决 Rollout 生成与模型训练之间的资源利用问题，例如避免训练 GPU 等待推理结果而长期空闲。
+   >
+   > 适合项目： 基于 verl 的强化学习训练性能分析与 Rollout 调度优化。
+
+8. GPU 算子开发与优化：**让模型中的单个计算操作执行得更快**
+
+   > C++ + CUDA + GPU 体系结构 + 高性能计算
+   >
+   > - 例如优化矩阵乘法、Attention、Softmax、RMSNorm 等计算
+   > - 日常工作	编写 CUDA Kernel、Triton Kernel、性能调优
+   >   解决的问题	访存效率低、计算效率低、Kernel Launch 开销
+   >   核心语言	C++、CUDA、Triton
+   >   核心技术	CUTLASS、CuTe、Nsight、cuBLAS
+   >   核心知识	Tiling、Warp、Shared Memory、Tensor Core
+   >   CUDA 要求	极高
+   >
+   > 适合项目： CUDA GEMM 优化、Triton FlashAttention 实现、Fused RMSNorm。
+   >
+   > 这个方向与传统后端的区别比较大。适合明确喜欢底层硬件与性能优化
+
+9. AI 编译器开发：**自动将模型计算图转换成高效的硬件执行代码**
+
+   > 编译原理 + C++ + GPU 计算
+   >
+   > - 日常工作	计算图优化、编译器 Pass、代码生成
+   >   核心语言	C++、Python
+   >   核心技术	LLVM、MLIR、TVM、Triton、TorchInductor
+   >   核心知识	IR、SSA、Lowering、算子融合
+   >
+   > GPU 算子工程师通常是手动编写高性能计算代码，而 AI 编译器工程师更多是开发自动生成和优化这些代码的工具
+
+10. MLSys 系统研究：**研究新的机器学习系统架构、调度算法和性能优化方法**
+
+    > 计算机系统 + 算法设计 + 科研
+    >
+    > | 研究方向   | 典型研究问题                     |
+    > | ---------- | -------------------------------- |
+    > | 推理调度   | 如何降低高并发请求的尾延迟       |
+    > | KV Cache   | 如何更高效地共享、压缩和传输缓存 |
+    > | 分布式推理 | 如何减少跨节点通信成本           |
+    > | 分布式训练 | 如何提高大规模 GPU 集群扩展效率  |
+    > | RL Infra   | 如何减少训推过程中的 GPU 空闲    |
+    > | GPU 计算   | 如何设计更高效的计算算子         |
+    > | AI Infra   | 如何设计更优的资源调度算法       |
+    >
+    > 代表性学术会议包括 MLSys、OSDI、SOSP、NSDI、ASPLOS、EuroSys、SC
+
+
+
+假设一家大模型公司拥有1000张 GPU，正在训练并部署一个大型 MoE 模型：
+
+| 岗位         | 负责解决的问题                     |
+| ------------ | ---------------------------------- |
+| AI Infra     | 如何管理和分配这1000张 GPU         |
+| LLM Serving  | 如何处理大量用户的推理请求         |
+| 推理引擎     | 如何让每个推理实例更高效地执行请求 |
+| 推理优化     | 如何降低推理延迟、显存和计算成本   |
+| 分布式推理   | 如何让多张 GPU 协同执行模型推理    |
+| 分布式训练   | 如何让大量 GPU 协同完成模型训练    |
+| RL Infra     | 如何让强化学习的训练与推理高效协作 |
+| GPU 算子     | 如何加速模型中的 Attention 和 GEMM |
+| AI 编译器    | 如何自动生成高效的 GPU 计算代码    |
+| MLSys 研究   | 如何提出比现有系统更优的新方法     |
+| 模型算法研究 | 如何提升模型本身的智能与能力       |
+
+### **面试侧重点**
+
+| 岗位        | 面试重点                                           |                                |
+| ----------- | -------------------------------------------------- | ------------------------------ |
+| AI Infra    | **后端**八股、**分布式**系统、**K8s、资源调度**    | 与传统后端和分布式系统高度重合 |
+| LLM Serving | **高并发**、网络、负载均衡、推理**调度**           | 转型成本较低                   |
+| 推理引擎    | Transformer、**KV Cache**、**vLLM 源码**、内存管理 |                                |
+| 推理优化    | GPU 架构、Roofline、Profiling、**优化实验**        | 适合性能工程与系统研究         |
+| 分布式推理  | TP、PP、EP、**NCCL**、RDMA、PD 分离                | 适合深入分布式系统与通信       |
+| 分布式训练  | **PyTorch**、DDP、FSDP、ZeRO、梯度同步             | 补充分布式深度学习知识         |
+| RL Infra    | GRPO、Rollout、Ray、权重同步、训推协同             | 未来向后训练领域延伸           |
+| GPU 算子    | C++、**CUDA**、GPU 架构、GEMM、**手写 Kernel**     | 需要专项 CUDA 与硬件知识       |
+| AI 编译器   | C++、**编译原理、IR、计算图**、代码生成            |                                |
+| MLSys 研究  | 论文、科研项目、系统设计、实验分析                 |                                |
+
+> 只有理解一个系统是如何运行的，才能更有效地判断它为什么运行得慢，以及应该如何优化。
+>
+> **推理引擎开发是建立系统能力，推理优化是在系统能力之上建立性能工程能力**
+
+| 如果你喜欢……                 | 推荐岗位    |
+| ---------------------------- | ----------- |
+| 后端架构、微服务、资源管理   | AI Infra    |
+| 高并发、负载均衡、请求调度   | LLM Serving |
+| 内存管理、缓存、数据结构     | 推理引擎    |
+| 找性能瓶颈、做实验、优化代码 | 推理优化    |
+| 网络通信、多机多卡协作       | 分布式推理  |
+| 深度学习框架、大规模训练     | 分布式训练  |
+| 强化学习、模型训练与系统结合 | RL Infra    |
+| C++、硬件、并行计算          | GPU 算子    |
+| 编译原理、程序分析、代码生成 | AI 编译器   |
+| 阅读论文、设计新算法和系统   | MLSys       |
+
+- 主攻大模型推理系统开发，兼顾 AI Infra 和分布式推理，以推理引擎及性能优化作为核心竞争力
+
+```
+第一梯队 · 主投岗位AI Infra、LLM Serving、推理引擎开发
+- 重点学习 C++、Python、操作系统、分布式系统、Transformer、KV Cache、vLLM。
+
+第二梯队 · 同时尝试推理优化、分布式推理、分布式训练、RL Infra
+- 额外学习 CUDA、NCCL、模型并行、FSDP、ZeRO、Ray。
+```
+
+### 学习主线
+
+```mermaid
+flowchart TD
+    A["C++ / Python / 计算机基础"]
+    B["PyTorch / Transformer / KV Cache"]
+    C["GPU 架构 / CUDA 基础"]
+    D["大模型推理系统核心技术"]
+    E["项目一：Mini-vLLM"]
+    F["vLLM 核心源码阅读"]
+    G["项目二：vLLM 调度策略优化"]
+    H["分布式推理与训练"]
+    I["开始投递实习"]
+    J["根据面试反馈补充知识"]
+
+    A --> B --> C --> D --> E
+    E --> F --> G
+    E --> I
+    F --> H
+    G --> J
+    H --> J
+    I --> J
+```
+
+| 知识模块    | 学习深度       | 停止条件                       |
+| ----------- | -------------- | ------------------------------ |
+| C++         | 够用           | 能阅读工程源码、编写多线程程序 |
+| Python      | 熟练           | 能独立开发推理引擎             |
+| 操作系统    | 面试水平       | 能解释内存管理、并发与调度     |
+| 计算机网络  | 面试水平       | 理解 TCP、RPC、RDMA            |
+| 数学        | 够用           | 能推导 Attention、计算量与显存 |
+| 深度学习    | 够用           | 理解前向传播、反向传播         |
+| PyTorch     | 熟练           | 能独立实现 Transformer         |
+| Transformer | 深入           | 能手写 Attention 和 KV Cache   |
+| GPU 架构    | 深入理解       | 能判断计算与访存瓶颈           |
+| CUDA        | 基础实践       | 能编写基础 Kernel 并分析性能   |
+| 推理系统    | 重点深入       | 能独立实现简化推理引擎         |
+| vLLM 源码   | 专项深入       | 能追踪请求流程并修改核心模块   |
+| 分布式推理  | 原理＋基础实践 | 理解模型并行与通信开销         |
+| 分布式训练  | 原理优先       | 理解 DDP、FSDP、ZeRO           |
+| Kubernetes  | 基础使用       | 能部署和管理推理服务           |
+
+耗时：
+
+两个实战项目  >> 大模型与推理系统理论 >> 计算机基础 == GPU, CUDA与性能分析 >> 分布式推理与训练
+
+### **不要学完所有理论才开始项目**
+
+学习与项目应该交叉进行。
+
+| 学完的知识           | 立即进行的实践           |
+| -------------------- | ------------------------ |
+| PyTorch、Transformer | 手写简化 Transformer     |
+| Prefill、Decode      | 实现自回归生成           |
+| KV Cache             | 实现缓存管理             |
+| PagedAttention       | 实现分页式缓存           |
+| Continuous Batching  | 实现请求调度器           |
+| CUDA                 | 编写算子并进行 Profiling |
+| vLLM 源码            | 修改调度策略             |
+
+这样学习完推理系统知识时，Mini-vLLM 项目也基本成型了。
+
+### **2. 分布式训练暂时降低优先级**
+
+如果你的主攻方向是推理引擎与推理优化，那么：
+
+- **重点掌握：** TP、PP、DP、EP、NCCL、PD 分离。
+- **基本掌握：** DDP、FSDP、ZeRO、Gradient Checkpointing。
+- **暂时延后：** Megatron 源码、复杂训练并行策略、RL Infra、GRPO、训推协同。
+
+除非你之后明确想主投分布式训练岗位，否则不需要在这部分投入太多时间。
+
+### **3. 增加性能分析的比重**
+
+推理优化岗位非常看重性能分析能力，因此两个项目都应该包含：
+
+- Benchmark 基线建立
+- PyTorch Profiler
+- Nsight Systems
+- Roofline Model
+- 性能瓶颈定位
+- 优化前后对比实验
+- 不同负载下的性能分析
+
+不需要再为此单独做第三个项目。
+
+
 
 
 

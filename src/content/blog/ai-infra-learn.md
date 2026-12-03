@@ -2,7 +2,7 @@
 title: "ai-infra-learn"
 description: ''
 date: "2026-09-28"
-updatedDate: "2026-09-28"
+updatedDate: "2026-12-02"
 language: zh-CN
 tags:
   - ai infra
@@ -14,6 +14,26 @@ comments: false
 ---
 
 # AI Infra 入门学习
+
+1. Transformer 与大模型结构：理解模型内部计算与张量维度
+
+2. 大模型推理原理：自回归生成、Prefill、Decode、KV Cache
+
+3. GPU 基础：显存、带宽、计算瓶颈  & 推理系统基础：分页管理、批处理、调度
+
+4. 开始 Mini-vLLM 项目
+
+
+
+
+
+
+
+
+
+
+
+
 
 kernel (算子)：GPU上运行的函数。  通常借助GPU的大量SM (Streaming Multiprocessor) 并行单元来运行。
 

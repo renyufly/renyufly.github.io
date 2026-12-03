@@ -17,6 +17,54 @@ comments: false
 
 
 
+- 指针与引用
+
+- 内存布局
+
+- 栈与堆
+
+  
+
+- 智能指针
+
+  
+
+- 移动语义
+
+- 完美转发
+
+- 模板编程
+
+- STL 容器
+
+- STL 内存分配器
+
+- 虚函数与多态
+
+- 对象生命周期
+
+- Lambda 表达式
+
+- C++11/14/17/20
+
+- 多线程编程
+
+- 原子操作
+
+- C++ Memory Model
+
+- CMake
+
+- GDB
+
+- AddressSanitizer
+
+- Undefined Behavior
+
+
+
+
+
 ## .h 与 .cpp
 
 在一个 `.cpp` 文件中写下 `#include "xxx.h"` 时，预处理器在编译前会做一件非常纯粹且粗暴的事情：**把 `.h` 文件里的全部文本原封不动地复制粘贴到 `.cpp` 文件里**。
@@ -32,6 +80,163 @@ comments: false
   **方便自己改（`.cpp`）**：假如某天决定把某个辅助函数从 `private` 改成 `public`，**只需要修改 `.h` 文件里的那一行标签位置，`.cpp` 里的函数实现代码一个字都不用动**，避免了重复维护和两边权限不一致的错误。
 
 > `public:`、`private:`、`protected:` 是 **类定义大括号 `class { ... };` 内部的专属语法标签**，离开类的大括号就没有任何语法意义。
+
+
+
+## `()`与 `<>`
+
+C++ 中使用尖括号 `<>` 主要是为了实现**泛型编程**，核心语法机制叫做**模板（Template）**。
+
+**圆括号 `()` 用来传递“值”，而尖括号 `<>` 用来传递“类型”或“编译期常量”。**
+
+函数或类的操作需要两类完全不同性质的参数：
+
+- **值参数（圆括号 `()`）**：程序**运行时**处理的具体数据，比如 `add(3, 5)` 中的 `3` 和 `5`。
+- **类型参数（尖括号 `<>`）**：程序**编译时**决定的“蓝图”或规则，比如 `std::vector<int>` 中的 `int`。
+
+> 编译器在生成机器码之前，必须知道内存里要放多大字节的数据、调用哪个类型的构造函数。使用尖括号能告诉编译器：“尖括号里的东西，请在编译阶段就替换并生成对应的专属代码。”
+
+```cpp
+template <typename T>
+class Vector {
+    T* data; // T 是占位符，用的时候再决定
+};
+// ---
+Vector<int> a;     // 编译器自动生成处理 int 的版本
+Vector<double> b;  // 编译器自动生成处理 double 的版本
+Vector<Student> c; // 编译器自动生成处理 Student 的版本
+```
+
+> 后来的 **Java、C#、Rust、TypeScript** 等现代语言全都沿用了 C++ 的这个设计——用 `<>` 来表示泛型参数。
+
+
+
+## for循环
+
+**传统 for 循环**：
+
+```cpp
+std::vector<int> nums = {10, 20, 30};
+
+for (int i = 0; i < nums.size(); ++i)
+{
+    std::cout << nums[i];
+}
+```
+
+- 需要使用下标、控制步长或者倒序遍历的场景
+
+**范围 for 循环**（C++11）Range-based for loop：
+
+```cpp
+std::vector<int> nums = {10, 20, 30};
+
+for (int num : nums)
+{
+    std::cout << num;
+}
+```
+
+- 实际开发中通常会搭配 `auto` 使用：
+
+  ```c++
+  //1. value copy  每次循环都会拷贝一个元素，修改 num 不会影响原容器
+  for (auto num : nums)
+  {
+      num += 10;
+  } 
+  //2. reference  不进行拷贝，直接操作原容器中的元素，可以修改原数据
+  for (auto& num : nums)
+  {
+      num += 10;
+  }
+  //3. 不进行拷贝，也不能通过该引用修改原元素。对于只读遍历复杂对象
+  for (const auto& num : nums)
+  {
+      std::cout << num;
+  }
+  //4. 转发引用   适应不同的元素引用类型，主要用于泛型编程
+  for (auto&& num : nums)
+  {
+      std::cout << num;
+  }
+  ```
+
+**迭代器 for 循环（Iterator）**
+
+```cpp
+std::vector<int> nums = {10, 20, 30};
+
+for (auto it = nums.begin(); it != nums.end(); ++it)
+{
+    std::cout << *it;
+}
+```
+
+- `begin()`：指向第一个元素的迭代器。
+- `end()`：指向最后一个元素之后的位置的迭代器。
+- `++it`：移动到下一个元素。
+- `*it`：获取当前元素。
+
+> 需要精细控制遍历过程，例如遍历过程中删除元素。 本质上仍然属于传统 for 循环。
+
+**结构化绑定 for 循环（C++17）**
+
+常用于遍历 `std::map` 等键值对容器。
+
+```cpp
+std::map<std::string, int> scores = {
+    {"Player1", 100},
+    {"Player2", 80}
+};
+
+for (const auto& [key, value] : scores)
+{
+    std::cout << key << ": " << value;
+}
+```
+
+- `[key, value]` 是结构化绑定（Structured Binding），可以直接将键值对拆分为两个变量
+
+- 不使用结构化绑定，则需要写成：
+
+  ```cpp
+  for (const auto& pair : scores)
+  {
+      std::cout << pair.first << ": " << pair.second;
+  }
+  ```
+
+**无限 for 循环**
+
+```cpp
+for (;;)
+{
+    // 持续执行
+}
+==
+while (true)
+{
+    // 持续执行
+}
+```
+
+**std::for_each**
+
+> 不是 for 循环语法，而是 C++ 标准库提供的算法函数，通常搭配 Lambda 表达式使用。
+
+```cpp
+#include <algorithm>
+
+std::for_each(nums.begin(), nums.end(), [](int num)
+{
+    std::cout << num;
+});
+```
+
+
+
+## 反射
 
 
 
