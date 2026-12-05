@@ -286,3 +286,173 @@ PyTorch作用：大模型训练或推理往往不是由某一个kerinel决定性
                                        └────────────────────────────────┘
 ```
 
+
+
+| 对比维度 | Ollama           | llama.cpp          | vLLM               | SGLang             |
+| -------- | ---------------- | ------------------ | ------------------ | ------------------ |
+| 定位     | 模型运行与管理   | 推理引擎           | 高性能推理服务引擎 | 高性能推理服务框架 |
+| 主要场景 | 本地部署         | 本地及资源受限推理 | 数据中心推理       | 数据中心推理       |
+| 核心语言 | Go、C/C++        | C/C++              | Python、C++、CUDA  | Python、C++、CUDA  |
+| 优化重点 | 易用性、模型管理 | 量化、跨硬件执行   | 高并发、高吞吐     | 高吞吐、前缀复用等 |
+| CPU 推理 | 支持             | 重点支持           | 支持，非主要场景   | 非主要场景         |
+
+- 在自己的电脑上运行一个私人 AI 助手：选择 Ollama，重点是方便使用和部署。
+
+- 
+  研究如何让大模型在低内存设备上高效运行：选择 llama.cpp，重点是量化、内存管理、异构硬件计算。
+
+- 
+  在 GPU 服务器上同时处理大量用户的推理请求：选择 vLLM 或 SGLang，重点是请求调度、批处理、显存利用率和系统吞吐量。
+
+
+
+
+## 异构计算
+
+异构计算（Heterogeneous Computing）是指利用不同类型的计算硬件，发挥各自的优势，共同完成计算任务。
+
+这里的「异构」就是硬件的体系结构不同，例如 CPU、GPU、NPU、FPGA 等。
+
+> 不是 AI 领域特有的概念，而是传统计算机体系结构和高性能计算（HPC）中的重要概念。
+
+核心思想就是：**将合适的计算任务交给合适的硬件。**
+
+| 硬件 | 设计特点                 | 擅长的任务                     |
+| ---- | ------------------------ | ------------------------------ |
+| CPU  | 少量复杂核心，控制能力强 | 逻辑判断、任务调度、复杂控制流 |
+| GPU  | 大量计算单元，高并行度   | 矩阵乘法、并行数值计算         |
+| NPU  | 针对神经网络计算设计     | 深度学习推理                   |
+| FPGA | 可重新配置硬件逻辑       | 定制化计算、低延迟处理         |
+| DSP  | 针对数字信号处理设计     | 音频、图像、信号处理           |
+
+例如：
+
+- 8 张相同型号的 A100 GPU 共同进行矩阵计算，属于同构并行计算。
+- CPU 和 GPU 共同完成一个大模型推理任务，属于异构计算。
+
+> CPU 负责控制和组织计算，GPU 负责大量并行数值计算：
+>
+> ```py
+> import torch
+> 
+> a = torch.randn(1024, 1024)  # CPU 内存
+> b = torch.randn(1024, 1024)
+> 
+> a = a.to("cuda")             # CPU -> GPU
+> b = b.to("cuda")
+> 
+> c = a @ b                   # GPU 执行矩阵乘法
+> 
+> result = c.cpu()             # GPU -> CPU
+> ```
+
+- 异构计算不一定更快。异构计算最大的挑战之一就是 数据传输开销。
+
+异构计算的核心工程问题包括：
+
+- **任务划分**：哪些任务交给 CPU，哪些交给 GPU？
+- **数据放置**：数据应该存放在内存还是显存中？
+- **通信优化**：如何减少不同设备之间的数据传输？
+- **任务调度**：如何让不同硬件充分利用各自的计算资源？
+- **异步执行**：如何让计算与数据传输重叠？
+
+> 也是 AI Infra 中常见的系统优化问题。
+
+
+
+## 算子（Operator）
+
+**算子（Operator）本质上就是一个具有明确输入、输出和计算规则的运算单元。**
+
+> 可以粗略理解为一个专门执行数值计算的函数。
+
+- 神经网络的计算过程可以拆解成大量基本运算，而这些运算的执行效率直接决定了模型训练和推理的性能。
+
+下面这些 PyTorch 操作都可以对应算子。
+
+| PyTorch 代码                      | 算子      | 实际计算            |
+| --------------------------------- | --------- | ------------------- |
+| `a + b`                           | Add       | 逐元素加法          |
+| `a * b`                           | Mul       | **逐元素**乘法      |
+| `a @ b`                           | MatMul    | 矩阵乘法            |
+| `torch.sum(a)`                    | ReduceSum | 求和                |
+| `torch.relu(a)`                   | ReLU      | 取元素与 0 的最大值 |
+| `torch.softmax(a)`                | Softmax   | 指数计算与归一化    |
+| `torch.nn.functional.linear(...)` | Linear    | 线性变换            |
+| `torch.nn.functional.conv2d(...)` | Conv2D    | 二维卷积            |
+
+「开发算子」，不是发明新的数学运算，而是针对特定硬件和应用场景，高效地实现已有的数学运算。
+
+| 概念                       | 含义                               | 关注点         |
+| -------------------------- | ---------------------------------- | -------------- |
+| Operator（算子）           | 具有特定计算语义的**运算单元**     | 计算什么       |
+| Kernel（计算内核）         | 在特定硬件上**执行计算的具体程序** | 如何计算       |
+| Operator Library（算子库） | **大量算子实现及相关接口**的集合   | 复用高性能实现 |
+| Model（模型）              | 由大量运算组成的计算结构           | 完成什么任务   |
+
+- 一个算子可以有多个不同的 Kernel 实现。
+- 一个算子可能需要启动多个 Kernel 才能完成计算。
+- 多个算子也可以融合成一个 Kernel。  算子融合（Operator Fusion）
+
+> **Transformer 模型**  完整的模型计算逻辑
+>
+> ↓  拆分为多个算子
+>
+> **MatMul ** 、 **Softmax** 、 **RMSNorm**
+>
+> ↓  根据设备、数据类型和形状选择实现
+>
+> CPU 实现 、 CUDA Kernel 、 NPU Kernel
+>
+> ↓**硬件执行**
+
+公共算子库：
+
+| 算子库或开发工具                                             | 主要用途                           |
+| ------------------------------------------------------------ | ---------------------------------- |
+| [cuBLAS](https://developer.nvidia.com/cublas?utm_source=chatgpt.com) | NVIDIA GPU 高性能**线性代数运算**  |
+| [cuDNN](https://developer.nvidia.com/cudnn?utm_source=chatgpt.com) | NVIDIA GPU **深度学习运算**        |
+| [CUTLASS](https://github.com/NVIDIA/cutlass?utm_source=chatgpt.com) | 高性能 CUDA **矩阵计算**模板库     |
+| [oneDNN](https://github.com/uxlfoundation/oneDNN?utm_source=chatgpt.com) | 深度学习计算原语                   |
+| [PyTorch ATen](https://github.com/pytorch/pytorch/tree/main/aten?utm_source=chatgpt.com) | PyTorch 底层张量运算               |
+| [FlashAttention](https://github.com/Dao-AILab/flash-attention?utm_source=chatgpt.com) | **高性能 Attention** 实现          |
+| [FlashInfer](https://github.com/flashinfer-ai/flashinfer?utm_source=chatgpt.com) | 面向大模型推理的高性能 Kernel 库   |
+| [Triton](https://github.com/triton-lang/triton?utm_source=chatgpt.com) | 高性能 GPU Kernel 编程语言与编译器 |
+
+- 真正需要自行开发的，往往是公共实现无法充分满足需求的部分。
+
+- 1.通用实现不一定适合特定业务
+
+- 2.算子融合，减少显存访问
+
+  > 现在的 `torch.compile`、Triton 等工具也能够完成部分自动算子融合，因此并非所有融合都需要手写
+
+- 3.新的模型结构需要新的算子实现。 （不过当成熟的公共库已支持这种布局时，推理引擎完全可直接复用。）
+
+  > | 新技术               | 产生的算子开发需求                   |
+  > | -------------------- | ------------------------------------ |
+  > | GQA / MQA            | 针对不同 Q、KV Head 数量的 Attention |
+  > | MLA                  | 针对压缩 KV 表征的 Attention         |
+  > | MoE                  | Expert Routing、Grouped GEMM         |
+  > | FP8 / INT4 量化      | 低精度矩阵乘法、反量化融合           |
+  > | PagedAttention       | 支持非连续 KV Cache 的 Attention     |
+  > | Speculative Decoding | 高效的多 Token 验证与采样            |
+
+- 4.不同硬件需要不同的优化实现
+
+  这些硬件的计算单元、内存层次、指令集和并行执行机制存在差异。
+
+```mermaid
+graph TD
+    A["产生计算需求"] --> B["寻找成熟公共算子"]
+    B --> C["进行 Benchmark"]
+    C --> D{"性能是否满足需求"}
+    D -->|满足| E["直接复用"]
+    D -->|不满足| F["Profiling 定位瓶颈"]
+    F --> G{"能否通过配置、编译或融合解决"}
+    G -->|可以| H["复用并优化现有实现"]
+    G -->|不可以| I["开发专用 Kernel"]
+    I --> J["正确性验证与性能测试"]
+```
+
+> 算子开发实际上包括移植、适配、融合、调优、修改开源实现以及开发少量专用 Kernel。
