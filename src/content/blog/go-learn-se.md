@@ -323,5 +323,121 @@ Service与rpc方法名统一采用驼峰式命名
 
 
 
+```go
+grpc-demo/
+├── go.mod
+├── proto/
+│   └── hello.proto        # 1. 接口定义文件（约定双方通信协议）
+├── server/
+│   └── main.go            # 2. 服务端代码
+└── client/
+    └── main.go            # 3. 客户端代码
+```
 
+```go
+syntax = "proto3";
+
+package hello;
+
+// 指定生成的 Go 代码所在的包路径
+option go_package = "./proto;hello";
+
+// 1. 定义微服务接口
+service Greeter {
+  // 定义一个远程调用方法：接收 HelloRequest，返回 HelloReply
+  rpc SayHello (HelloRequest) returns (HelloReply);
+}
+
+// 2. 定义请求参数结构
+message HelloRequest {
+  string name = 1; // 1 是字段编号（二进制序列化时的唯一标识，不是默认值）
+}
+
+// 3. 定义响应数据结构
+message HelloReply {
+  string message = 1;
+}
+```
+
+```sh
+# 编译生成 Go 胶水代码
+# 执行后会在 proto/ 目录下自动生成 hello.pb.go（数据结构）和 hello_grpc.pb.go（客户端/服务端接口代码）
+protoc --go_out=. --go-grpc_out=. proto/hello.proto
+```
+
+```go
+// 服务端 (server/main.go
+package main
+import (
+	"net"
+	pb "grpc-demo/proto" // 引入自动生成的 proto 包
+	"google.golang.org/grpc"
+)
+
+// 1. 定义服务端结构体，嵌入 UnimplementedGreeterServer 以保证向前兼容
+type greeterServer struct {
+	pb.UnimplementedGreeterServer
+}
+
+// 2. 实现 proto 中定义的 SayHello 方法（真正的业务逻辑在这里）
+func (s *greeterServer) SayHello(ctx context.Context, req *pb.HelloRequest) (*pb.HelloReply, error) {
+	log.Printf("收到客户端请求，Name: %s", req.GetName())
+	return &pb.HelloReply{
+		Message: "Hello, " + req.GetName() + "!",
+	}, nil
+}
+
+func main() {
+	// 3. 监听本地 TCP 50051 端口
+	lis, err := net.Listen("tcp", ":50051")
+	if err != nil {
+		log.Fatalf("监听端口失败: %v", err)
+	}
+	// 4. 创建 gRPC 服务器实例
+	s := grpc.NewServer()
+
+	// 5. 将业务实现注册到 gRPC 服务器上
+	pb.RegisterGreeterServer(s, &greeterServer{})
+
+	fmt.Println("gRPC 服务端已启动，监听端口 :50051 ...")
+	// 6. 阻塞运行，等待客户端连接
+	if err := s.Serve(lis); err != nil {
+		log.Fatalf("启动服务失败: %v", err)
+	}
+}
+```
+
+```go
+// 编写客户端 (client/main.go
+package main
+import (
+	pb "grpc-demo/proto"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+)
+func main() {
+	// 1. 建立到服务端的连接（本地演示禁用 TLS 加密传输）
+	conn, err := grpc.NewClient("127.0.0.1:50051", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	
+    if err != nil {
+		log.Fatalf("连接服务端失败: %v", err)
+	}
+	defer conn.Close() // 程序退出时关闭连接
+
+	// 2. 基于连接创建 gRPC 客户端存根（Stub）
+	client := pb.NewGreeterClient(conn)
+
+	// 3. 设置 3 秒超时控制（生产环境必备，防止网络卡死）
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	// 4. 像调用本地 Go 函数一样，直接调用远程的 SayHello 方法
+	resp, err := client.SayHello(ctx, &pb.HelloRequest{Name: "Alice"})
+	if err != nil {
+		log.Fatalf("RPC 调用失败: %v", err)
+	}
+	// 5. 打印服务端返回的结果
+	fmt.Println("服务端响应:", resp.GetMessage()) // 输出: 服务端响应: Hello, Alice!
+}
+```
 
