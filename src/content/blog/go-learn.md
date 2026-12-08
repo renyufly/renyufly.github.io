@@ -1246,6 +1246,151 @@ for true  {
 
 
 
+
+
+## `panic()`
+
+Go 语言的一个内置函数，用于触发运行时恐慌（Runtime Panic），**立即停止当前函数的正常执行，并沿着函数调用栈向上逐层退出。**
+
+如果没有被 `recover()` 捕获，最终会导致整个 Go 程序退出。
+
+有三个经常一起使用的关键机制：
+
+| 机制      | 作用                         |
+| --------- | ---------------------------- |
+| `panic`   | 触发异常，停止正常执行       |
+| `defer`   | 在函数退出前执行清理操作     |
+| `recover` | 捕获 panic，阻止异常继续传播 |
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Step 1")
+
+    panic("发生严重错误")
+
+    fmt.Println("Step 2")
+}
+/*
+Step 1
+panic: 发生严重错误
+
+goroutine 1 [running]:
+main.main()
+    main.go:8
+exit status 2
+*/
+```
+
+发生 panic 后，Go 会开始进行**栈展开（Stack Unwinding）**。 panic 会沿着当前 Goroutine 的函数调用栈向上传播，而不是仅仅退出当前函数。
+
+- `return` 只会结束当前函数，然后将控制权交还给调用者
+
+panic 分为两种：主动触发和运行时自动触发。
+
+- 主动触发（Explicit Panic）：主动调用 `panic()`
+
+- 运行时自动触发（Runtime Panic）：Go Runtime 检测到非法操作时自动触发
+
+  ```go
+  // 数组或切片越界
+  nums := []int{10, 20, 30}
+  fmt.Println(nums[5])
+  ```
+
+即使发生 panic，**已经注册的 `defer` 仍然会执行**。
+
+- `defer` 按照 LIFO（Last In, First Out，后进先出）的顺序执行
+
+
+
+`recover()` 是 Go 的另一个内置函数，用于捕获正在传播的 panic。
+
+- 如果成功捕获 panic，它会返回传入 `panic()` 的值。
+
+  如果没有正在发生的 panic，则返回 `nil`
+
+```go
+func main() {
+    defer func() {
+        if err := recover(); err != nil {
+            fmt.Println("捕获异常:", err)
+        }
+    }()
+
+    fmt.Println("start")
+    panic("something went wrong")
+    fmt.Println("end")
+}
+```
+
+- **ecover 可以阻止 panic 继续传播，但不能让程序回到 panic 发生的位置继续执行。**
+- **recover 必须在 defer 中直接调用**  （因为执行到 panic 时，后面的代码已经无法正常执行）
+
+
+
+**panic 只会沿着当前 Goroutine 的调用栈传播，recover 也只能捕获当前 Goroutine 中的 panic。**
+
+- 正确的做法是在需要保护的 Goroutine 内部设置 recover
+
+
+
+Go 并不推荐像 Java 一样，使用异常机制处理所有业务错误。
+
+Go 更倾向于显式返回 `error`。
+
+- **能够预期、能够处理的错误，优先使用 error，而不是 panic**
+- Go 的 panic 更接近一种异常退出机制，而不是日常业务错误处理机制
+
+```go
+func divide(a, b int) (int, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+
+    return a / b, nil
+}
+
+result, err := divide(10, 0)
+
+if err != nil {
+    fmt.Println(err)
+    return
+}
+
+fmt.Println(result)
+```
+
+| 比维度                   | error           | panic                  |
+| ------------------------ | --------------- | ---------------------- |
+| 类型                     | 普通返回值      | 异常控制流机制         |
+| 是否中断调用栈           | 否              | 是                     |
+| 调用者处理方式           | `if err != nil` | `defer + recover`      |
+| 是否显式体现在函数签名中 | 通常是          | 否                     |
+| 是否可能导致进程退出     | 本身不会        | 会                     |
+| 适用场景                 | 可预期的错误    | 严重异常或特殊控制流程 |
+| Go 日常开发使用频率      | 非常高          | 较低                   |
+
+| 场景                         | 推荐方式                      |
+| ---------------------------- | ----------------------------- |
+| 用户输入错误                 | error                         |
+| API Key 无效                 | error                         |
+| 数据库查询失败               | error                         |
+| 网络连接失败                 | error                         |
+| LLM API 请求超时             | error                         |
+| 模型供应商限流               | error                         |
+| JSON 解析失败                | error                         |
+| 程序启动时关键配置无法初始化 | 可以 panic 或明确退出         |
+| 程序内部不变量被破坏         | 可以 panic                    |
+| HTTP 响应需要强制异常中止    | `panic(http.ErrAbortHandler)` |
+
+
+
+
+
 ## 函数
 
 -   • 无需声明原型。
@@ -1439,7 +1584,9 @@ type writer interface{
 
 
 
-一个对象只要**全部实现了接口中的方法**，那么就实现了这个接口。换句话说，接口就是一个需要实现的方法列表。
+不需要显式声明 implements，这就是 Go 的**隐式接口实现（Implicit Interface Implementation）**：
+
+一个对象只要**全部实现了接口中的方法**，那么就实现了这个接口。
 
 ```go
 type Sayer interface {
@@ -1452,6 +1599,10 @@ func (d dog) say() {
     fmt.Println("汪汪汪")
 }
 ```
+
+
+
+
 
 
 
@@ -2176,3 +2327,616 @@ count.Add(1)
 
 ## WaitGroup
 
+
+
+
+
+
+
+## `fmt`标准库
+
+`fmt` 是 Go 语言标准库中用于**格式化输入和输出（Formatted I/O）**的包，名称来自 format（格式化）。
+
+它类似于 C 语言中的 `printf()` 和 `scanf()`，但还提供了字符串构建、错误构建、向文件写入、向 HTTP 响应体写入等功能。
+
+- fmt.Print()
+  直接输出内容，不自动换行
+- fmt.Println()
+  在参数之间添加空格，并在末尾自动换行
+- fmt.Printf()
+  按照指定的格式输出数据，不自动换行
+
+| 占位符 | 含义                   | 示例输出                        |
+| ------ | ---------------------- | ------------------------------- |
+| `%v`   | 默认格式的值           | Hello                           |
+| `%+v`  | 输出结构体时包含字段名 | `{Name:Tom Age:25}`             |
+| `%#v`  | Go 语法形式的值        | `main.User{Name:"Tom", Age:25}` |
+| `%T`   | 数据类型               | string                          |
+| `%%`   | 百分号本身             | %                               |
+
+| 占位符 | 含义         | 示例         |
+| ------ | ------------ | ------------ |
+| `%d`   | 十进制整数   | 100          |
+| `%b`   | 二进制整数   | 1100100      |
+| `%o`   | 八进制整数   | 144          |
+| `%x`   | 小写十六进制 | 64           |
+| `%X`   | 大写十六进制 | FF           |
+| `%f`   | 浮点数       | 3.141593     |
+| `%.2f` | 保留两位小数 | 3.14         |
+| `%e`   | 科学计数法   | 3.141593e+00 |
+
+| 占位符 | 含义                     |
+| ------ | ------------------------ |
+| `%s`   | 字符串                   |
+| `%q`   | 带引号及必要转义的字符串 |
+| `%c`   | Unicode 字符             |
+| `%t`   | 布尔值                   |
+| `%p`   | 指针地址                 |
+
+| 格式    | 含义                       |
+| ------- | -------------------------- |
+| `%10s`  | 最小宽度为 10，右对齐      |
+| `%-10s` | 最小宽度为 10，左对齐      |
+| `%05d`  | 最小宽度为 5，不足补零     |
+| `%.2f`  | 保留两位小数               |
+| `%8.2f` | 最小宽度为 8，保留两位小数 |
+| `%+d`   | 显示正负号                 |
+
+`Sprint` 系列函数不会直接输出，而是**将格式化结果作为 string 返回**。
+
+- 控制台不会自动输出任何内容
+
+`Fprint` 系列可以**将格式化数据写入任意实现了** `io.Writer` **接口的对象**
+
+> `fmt.Fprintf()` 不需要知道目标是文件、网络还是内存，只需要知道目标实现了 `Write()` 方法
+
+```go
+file, err := os.Create("output.txt")
+if err != nil {
+    return err
+}
+defer file.Close()
+// 输出到 文件
+_, err = fmt.Fprintf(file, "Hello %s\n", "Go")
+if err != nil {
+    return err
+}
+```
+
+`fmt.Errorf()` 用于创建带有格式化信息的 error
+
+- **errors.New** 适合固定错误信息
+- fmt.Errorf()适合需要动态参数的错误信息
+
+
+
+`%w`，用于 Error Wrapping（错误包装）
+
+- `%w` 不只是拼接字符串，它还会保留原始错误之间的关系
+
+```go
+err := fmt.Errorf(
+    "provider request failed: %w",
+    context.DeadlineExceeded,
+)
+
+if errors.Is(err, context.DeadlineExceeded) {
+    fmt.Println("请求超时")
+}
+```
+
+| 对比                             | `%v` | `%w` |
+| -------------------------------- | ---- | ---- |
+| 包含原始错误文本                 | 是   | 是   |
+| 保留原始错误关系                 | 否   | 是   |
+| 支持沿包装关系使用 `errors.Is()` | 否   | 是   |
+| 支持沿包装关系使用 `errors.As()` | 否   | 是   |
+
+
+
+| 函数           | 作用                             |
+| -------------- | -------------------------------- |
+| `fmt.Scan()`   | 从标准输入读取数据               |
+| `fmt.Scanln()` | 从标准输入读取数据，遇到换行停止 |
+| `fmt.Scanf()`  | 按指定格式读取数据               |
+| `fmt.Sscan()`  | 从字符串读取数据                 |
+| `fmt.Sscanf()` | 按指定格式解析字符串             |
+| `fmt.Fscan()`  | 从指定的 `io.Reader` 读取数据    |
+| `fmt.Fscanf()` | 从指定的 Reader 按格式读取       |
+
+```go
+var name string
+var age int
+
+fmt.Scan(&name, &age)
+
+fmt.Println(name, age)
+```
+
+- `Scan()` 需要修改变量的值，所以需要获得变量的地址
+
+不应该把所有日志都通过 `fmt.Println()` 输出。
+
+| 对比         | fmt        | log            | log/slog   |
+| ------------ | ---------- | -------------- | ---------- |
+| 格式化输出   | 支持       | 支持           | 支持       |
+| 自动记录时间 | 否         | 默认支持       | 支持       |
+| 日志级别     | 无         | 无原生级别体系 | 支持       |
+| 结构化日志   | 无         | 无原生支持     | 支持       |
+| JSON 日志    | 无原生支持 | 无原生支持     | 支持       |
+| 主要用途     | 通用 I/O   | 简单日志       | 结构化日志 |
+
+```go
+log.Printf("model=%s latency=%dms", model, 120)
+slog.Info(
+    "LLM request completed",
+    "model", model,
+    "latency_ms", 120,
+    "request_id", requestID,
+)
+```
+
+
+
+## **io.Writer**
+
+Go 标准库定义了一个非常重要的接口：
+
+```
+type Writer interface {
+    Write(p []byte) (n int, err error)
+}
+```
+
+任何实现了这个方法的对象，都可以作为 `io.Writer` 使用。
+
+
+
+
+
+
+
+## `net/http` 标准库
+
+> **使用后端框架如 Gin、Echo 时，通常不需要直接操作** `w http.ResponseWriter` **和** `r *http.Request`**。**后端框架已经对 HTTP 请求和响应进行了封装，提供了更加方便的 API，让开发者可以专注于业务逻辑。
+
+`w http.ResponseWriter` 和 `r *http.Request` 是 HTTP 请求处理函数（HTTP Handler）的两个标准参数。
+
+```go
+func handler(w http.ResponseWriter, r *http.Request) {
+    // 处理 HTTP 请求
+}
+// 没有return
+// HTTP Handler 不通过 return 返回 HTTP 响应，而是通过 w 写入 HTTP 响应
+```
+
+- `r`**（Request）：客户端发给服务器的请求，用来读取数据。**
+- `w`**（ResponseWriter）：服务器返回给客户端的响应，用来写入数据。**
+- w，r 由 是  `net/http` HTTP Server 提供。
+
+`http.Request` 是一个 **struct（结构体）**，用于封装 HTTP 请求的信息。`*http.Request` 则是指向这个结构体的指针。
+
+> 使用指针可以避免在传递参数时复制整个结构体，同时允许通过指针访问和修改原始请求对象。
+
+```go
+type Request struct {
+    Method string
+    URL    *url.URL
+    Header Header
+    Body   io.ReadCloser
+    // 其他字段省略
+}
+```
+
+- `r` 就是客户端发送过来的请求信息的载体
+
+| 代码            | 作用                       |
+| --------------- | -------------------------- |
+| `r.Method`      | 获取请求方法，如 GET、POST |
+| `r.URL.Path`    | 获取请求路径               |
+| `r.URL.Query()` | 获取 URL 查询参数          |
+| `r.Header`      | 获取请求头                 |
+| `r.Body`        | 读取请求体                 |
+| `r.Context()`   | 获取请求上下文             |
+| `r.RemoteAddr`  | 获取直接连接对端的地址     |
+
+`http.ResponseWriter` 是一个 **interface（接口）**
+
+>  Handler 不需要知道服务器底层是如何发送 HTTP 响应的。至于底层如何实现，由 `net/http` 负责。
+
+```go
+type ResponseWriter interface {
+    Header() Header
+    Write([]byte) (int, error)
+    WriteHeader(statusCode int)
+}
+```
+
+定义了三个方法。
+① Header()：设置响应头
+
+```
+w.Header().Set("Content-Type", "application/json")
+```
+
+- 告诉客户端服务器返回的是 JSON 数据
+
+② WriteHeader()：设置 HTTP 状态码
+
+```go
+w.WriteHeader(http.StatusCreated) // 表示资源创建成功，即 HTTP 201
+```
+
+| 常量                             | 状态码 | 含义           |
+| -------------------------------- | ------ | -------------- |
+| `http.StatusOK`                  | 200    | 请求成功       |
+| `http.StatusCreated`             | 201    | 创建成功       |
+| `http.StatusBadRequest`          | 400    | 请求参数错误   |
+| `http.StatusUnauthorized`        | 401    | 未认证         |
+| `http.StatusNotFound`            | 404    | 资源不存在     |
+| `http.StatusInternalServerError` | 500    | 服务器内部错误 |
+
+③ Write()：写入响应体
+
+```
+w.Write([]byte("Hello World"))
+```
+
+-  如果没有显式调用 `WriteHeader()`，第一次调用 `Write()` 时会默认发送 HTTP 200
+
+```go
+// 先设置响应头，再设置状态码，最后写入响应体
+w.Header().Set("Content-Type", "application/json")
+w.WriteHeader(http.StatusCreated)
+w.Write([]byte(`{"message":"success"}`))
+```
+
+当客户端访问： `http://localhost:8080/hello`
+
+Go HTTP Server 内部会执行以下流程：
+
+1. 客户端发送 HTTP 请求
+2. HTTP Server 接收并解析请求
+3. 构建 `*http.Request` 对象
+4. 提供实现了 `http.ResponseWriter` 接口的对象
+5. 根据 URL 匹配对应的 Handler
+6. 调用 `helloHandler(w, r)`
+7. 将 HTTP 响应返回客户端
+
+所以我们只需要定义 Handler，不需要自己创建这两个参数。
+
+```go
+import (
+    "fmt"
+    "net/http"
+)
+func helloHandler(w http.ResponseWriter, r *http.Request) {
+    fmt.Fprintln(w, "Hello World")
+}
+func main() {
+    http.HandleFunc("/hello", helloHandler)
+    http.ListenAndServe(":8080", nil)
+}
+```
+
+
+
+| 操作           | 原生 net/http                          | Gin                      |
+| -------------- | -------------------------------------- | ------------------------ |
+| 获取请求方法   | `r.Method`                             | `c.Request.Method`       |
+| 获取请求路径   | `r.URL.Path`                           | `c.Request.URL.Path`     |
+| 获取查询参数   | `r.URL.Query().Get("id")`              | `c.Query("id")`          |
+| 获取路径参数   | `r.PathValue("id")`                    | `c.Param("id")`          |
+| 获取请求头     | `r.Header.Get("Token")`                | `c.GetHeader("Token")`   |
+| 解析 JSON      | `json.NewDecoder(r.Body).Decode(&req)` | `c.ShouldBindJSON(&req)` |
+| 设置响应头     | `w.Header().Set(k, v)`                 | `c.Header(k, v)`         |
+| 设置状态码     | `w.WriteHeader(200)`                   | `c.Status(200)`          |
+| 返回 JSON      | `json.NewEncoder(w).Encode(data)`      | `c.JSON(200, data)`      |
+| 返回字符串     | `w.Write([]byte("OK"))`                | `c.String(200, "OK")`    |
+| 获取请求上下文 | `r.Context()`                          | `c.Request.Context()`    |
+
+
+
+**http.ErrAbortHandler** 是 Go 标准库 `net/http` 中预定义的一个特殊错误值。
+
+```
+panic(http.ErrAbortHandler)
+```
+
+作用是：**立即中止当前 HTTP Handler 的执行，并通知 Go HTTP Server 异常终止当前响应，同时不打印常规的 panic 堆栈日志。**
+
+| 行为                             | 普通 panic | panic(http.ErrAbortHandler) |
+| -------------------------------- | ---------- | --------------------------- |
+| 停止当前 Handler                 | 是         | 是                          |
+| 执行 defer                       | 是         | 是                          |
+| HTTP/1.x 关闭连接                | 是         | 是                          |
+| HTTP/2 重置 Stream               | 是         | 是                          |
+| 标准 HTTP Server 打印 panic 堆栈 | 是         | 否                          |
+| 整个服务器停止运行               | 否         | 否                          |
+
+
+
+
+
+
+
+
+
+
+
+## HTTP 请求&响应
+
+**请求头（Request Header）是客户端向服务器发送 HTTP 请求时携带的元数据，用来告诉服务器请求的相关信息，以及客户端希望服务器如何处理这次请求。**
+
+与响应头不同：
+
+- 请求头：客户端告诉服务器相关信息。
+- 响应头：服务器告诉客户端相关信息。
+
+```
+Request Line · 请求行
+POST /v1/chat/completions HTTP/1.1
+
+Request Headers · 请求头
+Host: gateway.example.com
+Authorization: Bearer sk-example
+Content-Type: application/json
+Accept: text/event-stream
+User-Agent: Python-SDK
+Content-Length: 79
+空行（分隔请求头和请求体）
+
+Request Body · 请求体
+{"model":"demo","messages":[{"role":"user","content":"Hello"}],"stream":true}
+```
+
+| 组成部分               | 作用                       |
+| ---------------------- | -------------------------- |
+| Request Line 请求行    | 请求什么资源、执行什么操作 |
+| Request Headers 请求头 | 描述请求的相关信息         |
+| Request Body 请求体    | 携带真正的业务数据         |
+
+- 每一个请求头字段负责描述不同维度的信息
+
+| 请求头            | 示例值                     | 作用                     |
+| ----------------- | -------------------------- | ------------------------ |
+| `Host`            | `api.example.com`          | **目标主机**             |
+| `Authorization`   | `Bearer sk-xxx`            | **身份认证凭证**         |
+| `Content-Type`    | `application/json`         | **请求体**的**数据格式** |
+| `Content-Length`  | `1024`                     | 请求体的字节数           |
+| `Accept`          | `application/json`         | 客户端**期望的响应格式** |
+| `Accept-Encoding` | `gzip, br`                 | 客户端支持的响应压缩方式 |
+| `Accept-Language` | `zh-CN`                    | 客户端偏好的语言         |
+| `User-Agent`      | `Mozilla/5.0`              | 客户端信息               |
+| `Cookie`          | `session=abc123`           | 携带 Cookie              |
+| `Origin`          | `https://example.com`      | 请求来源的源信息         |
+| `Referer`         | `https://example.com/page` | 请求的来源页面信息       |
+| `X-Request-ID`    | `req-1001`                 | 自定义请求追踪编号       |
+| `X-API-Key`       | `sk-example`               | 自定义 API Key 认证字段  |
+
+- `Content-Type`：我发送给你的数据是什么格式。
+- `Accept`：我希望你返回给我的数据是什么格式。 (并不保证服务器一定会返回对应格式)
+
+```GO
+http.Header{
+    "Authorization": {"Bearer sk-example"},
+    "Content-Type":  {"application/json"},
+    "Accept":        {"application/json"},
+    "User-Agent":    {"Python-SDK"},
+}
+http.Header{
+    "Accept": {
+        "application/json",
+        "text/plain",
+    },
+}
+//
+req.Header.Set("Authorization", "Bearer sk-example")
+req.Header.Set("Content-Type", "application/json")
+req.Header.Set("Accept", "application/json")
+//
+func handler(w http.ResponseWriter, r *http.Request) {
+    token := r.Header.Get("Authorization")
+    contentType := r.Header.Get("Content-Type")
+    accept := r.Header.Get("Accept")
+}
+// 获取同一个 Key 的多个值
+values := r.Header.Values("Accept")
+// 遍历所有请求头
+for key, values := range r.Header {
+    fmt.Println(key, values)
+}
+```
+
+| 方法                       | 作用           |
+| -------------------------- | -------------- |
+| `r.Header.Get(key)`        | 获取第一个值   |
+| `r.Header.Values(key)`     | 获取所有值     |
+| `r.Header.Set(key, value)` | 覆盖已有值     |
+| `r.Header.Add(key, value)` | 追加新值       |
+| `r.Header.Del(key)`        | 删除字段       |
+| `r.Header.Clone()`         | 复制请求头集合 |
+
+
+
+**响应头（Response Header）是服务器返回给客户端的 HTTP 响应中的元数据，用来描述响应内容以及告诉客户端应该如何处理这些内容。**
+
+可以把 HTTP 响应理解成一个快递包裹：
+
+- **状态码（Status Code）**：快递是否成功送达。
+- **响应头（Response Header）**：快递外面的标签，描述包裹类型、大小、处理方式。
+- **响应体（Response Body）**：包裹里面真正的内容。
+
+```
+Status Line · 状态行
+HTTP/1.1 200 OK
+
+Response Headers · 响应头
+Content-Type: application/json
+Content-Length: 19
+Cache-Control: no-cache
+X-Request-ID: req-1001
+空行（分隔响应头和响应体）
+
+Response Body · 响应体
+{"message":"Hello"}
+```
+
+- 响应体完全相同，但是响应头不同，客户端的处理方式也可能不同。
+- 一个 HTTP 响应需要描述多个维度的信息，而每一个响应头字段负责描述其中一种信息。
+
+| 响应头                        | 示例值             | 作用                           |
+| ----------------------------- | ------------------ | ------------------------------ |
+| `Content-Type`                | `application/json` | 描述**数据格式**               |
+| `Content-Length`              | `1024`             | **响应体的字节数**             |
+| `Content-Encoding`            | `gzip`             | 描述**数据压缩方式**           |
+| `Cache-Control`               | `no-cache`         | 控制缓存行为                   |
+| `Set-Cookie`                  | `session=abc123`   | **设置客户端 Cookie**          |
+| `Location`                    | `/login`           | 指定**重定向等操作的目标地址** |
+| `Access-Control-Allow-Origin` | `*`                | 控制跨域访问                   |
+| `Transfer-Encoding`           | `chunked`          | HTTP/1.1 分块传输              |
+| `Retry-After`                 | `30`               | 建议客户端**多久后重试**       |
+| `X-Request-ID`                | `req-1001`         | 请求追踪标识（自定义头）       |
+
+| Content-Type               | 数据类型       |
+| -------------------------- | -------------- |
+| `application/json`         | **JSON 数据**  |
+| `text/plain`               | 普通文本       |
+| `text/html`                | **HTML 网页**  |
+| `image/png`                | PNG 图片       |
+| `application/pdf`          | PDF 文件       |
+| `application/octet-stream` | 通用二进制数据 |
+| `text/event-stream`        | **SSE 事件流** |
+
+## `Flush()`
+
+`Flush()` 是 Go 中用于**刷新缓冲区（Buffer），将暂存在缓冲区中的数据尽快向下一层发送**的方法。
+
+> Flush 是计算机 I/O 编程中的通用概念。
+
+在 HTTP 和 SSE 流式传输中，`Flush()` 非常重要，因为调用 `Write()` 写入数据，并不意味着客户端会立即收到数据。
+
+- `Write()`：写入数据。
+- `Flush()`：催促已经写入的数据向下一层发送。
+- `Close()`：关闭资源或数据流。
+
+`Flush()` 不会关闭连接，也不会删除尚未发送的数据
+
+缓冲区通常会在以下情况下被刷新：
+
+- 缓冲区已满。
+- 主动调用 `Flush()`。
+- HTTP Handler 正常结束，服务器完成响应。
+
+```
+底层 HTTP ResponseWriter 实现
+ -> http.ResponseWriter 接口:
+    - Header()   Write()  WriteHeader()
+ -> http.Flusher 接口:
+ 	- Flush()
+```
+
+**使用 http.ResponseController**
+
+```
+controller := http.NewResponseController(w)
+
+w.Write([]byte("Hello"))
+
+err := controller.Flush()
+
+if err != nil {
+    // 处理错误
+}
+```
+
+- 与传统的 `http.Flusher` 相比，它支持返回错误，也可以通过支持 `Unwrap()` 的中间件包装层查找底层 ResponseWriter
+
+ **SSE 特别需要 Flush()**：如果没有主动 Flush，少量数据可能一直留在 HTTP 缓冲区中，直到 Handler 结束才一起发送。
+
+
+
+
+
+
+
+## 标准库 `mime`
+
+`mime.ParseMediaType()` 是 Go 标准库 `mime` 包中的一个函数，用于**解析媒体类型（Media Type），将数据类型和附加参数分离出来**。常用于解析请求头和响应头中的 `Content-Type`
+
+```go
+func ParseMediaType(v string) (
+    mediatype string,
+    params map[string]string,
+    err error,
+)
+```
+
+| 参数或返回值 | 类型                | 含义                 |
+| ------------ | ------------------- | -------------------- |
+| `v`          | `string`            | 待解析的原始字符串   |
+| `mediatype`  | `string`            | 解析后的媒体类型     |
+| `params`     | `map[string]string` | 附加参数集合         |
+| `err`        | `error`             | 解析过程中产生的错误 |
+
+```go
+import (
+    "fmt"
+    "mime"
+)
+func main() {
+    contentType := "application/json; charset=utf-8"
+    mediaType, params, err := mime.ParseMediaType(contentType)
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println(mediaType)   # application/json
+    fmt.Println(params)     # map[charset:utf-8]
+    fmt.Println(params["charset"])  # utf-8
+}
+```
+
+| 原始 Content-Type                      | mediaType           | params           |
+| -------------------------------------- | ------------------- | ---------------- |
+| `application/json`                     | application/json    | 空 Map           |
+| `application/json; charset=utf-8`      | application/json    | charset: utf-8   |
+| `text/html; charset=UTF-8`             | text/html           | charset: UTF-8   |
+| `text/event-stream`                    | text/event-stream   | 空 Map           |
+| `text/event-stream; charset=utf-8`     | text/event-stream   | charset: utf-8   |
+| `multipart/form-data; boundary=abc123` | multipart/form-data | boundary: abc123 |
+| `APPLICATION/JSON`                     | application/json    | 空 Map           |
+
+`mime.ParseMediaType()` 还会自动处理：
+
+- 将媒体类型转换为小写。
+- 将参数名称转换为小写。
+- 去除不必要的空白字符。
+- 解析带引号的参数值。
+- 检查媒体类型及参数的语法是否合法。
+
+| 函数                      | 作用                       |
+| ------------------------- | -------------------------- |
+| `mime.ParseMediaType()`   | 解析媒体类型               |
+| `mime.FormatMediaType()`  | 构建媒体类型字符串         |
+| `mime.TypeByExtension()`  | 根据文件扩展名获取媒体类型 |
+| `mime.ExtensionsByType()` | 根据媒体类型获取文件扩展名 |
+| `mime.AddExtensionType()` | 注册扩展名与媒体类型的映射 |
+
+其中 `ParseMediaType()` 和 `FormatMediaType()` 可以理解为一对相反的操作
+
+
+
+## SSE
+
+HTTP Cache（HTTP 缓存）是一种减少重复网络请求的机制。对于图片、CSS、JavaScript 等静态资源，缓存通常是有益的。
+
+SSE 的特点是服务器持续生成和发送实时事件。客户端通常希望接收本次请求实时生成的数据，而不是之前缓存的旧响应。 因此通常设置： `Cache-Control: no-cache`
+
+| Cache-Control  | 含义                                       |
+| -------------- | ------------------------------------------ |
+| `max-age=3600` | 缓存在一定条件下可以直接复用 3600 秒       |
+| `no-cache`     | 可以存储，但复用前必须向服务器验证         |
+| `no-store`     | 要求缓存不要存储该请求或响应               |
+| `private`      | 不允许共享缓存存储响应，私人缓存仍可能存储 |
+| `no-transform` | 要求中间代理不要转换响应内容               |

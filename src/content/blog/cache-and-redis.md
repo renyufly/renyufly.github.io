@@ -907,3 +907,508 @@ Pipeline 允许客户端连续发送多条命令，而不必等待上一条命�
 - Redis 快并不只是因为它使用内存，还因为数据模型相对简单、命令执行路径较短、使用高效的数据结构和网络事件处理机制。
 
 - MySQL 也有内存缓冲池，而且 Redis 也有持久化机制。
+
+## Redis数据类型与应用
+
+```
+Redis 数据类型
+│
+├── 五种经典数据类型
+│   ├── String       字符串
+│   ├── Hash         哈希
+│   ├── List         列表
+│   ├── Set          无序集合
+│   └── Sorted Set   有序集合（ZSet）
+│
+├── 特殊数据结构与功能
+│   ├── Bitmap       位图
+│   ├── Bitfield     位域
+│   ├── HyperLogLog  基数统计
+│   └── GEO          地理位置
+│
+└── 消息相关
+    ├── Stream       消息流
+    └── Pub/Sub      发布订阅机制
+```
+
+> Bitmap、Bitfield 和 HyperLogLog 基于 String 实现，GEO 基于 Sorted Set 实现，Pub/Sub 则是一种消息通信机制，而不是独立的数据类型
+
+- Hash 是 Redis 提供给用户的逻辑数据类型，但其内部不一定使用哈希表，也可能使用 Listpack。
+
+String 是 Redis 最基本、使用最广泛的数据类型。一个 Key 对应一个二进制安全的字节序列。
+
+- String 可以存储普通文本、整数、浮点数、JSON、Protobuf、图片二进制数据等。
+
+  单个 String 的大小上限默认通常为 512 MB，但实际项目中应该避免存储如此大的 Value。
+
+```sh
+SET product:1001 '{"id":1001,"name":"iPhone","price":5999,"stock":100}' EX 600
+GET product:1001
+================
+SET article:1001:views 0
+INCR article:1001:views
+INCRBY article:1001:views 10
+===== 分布式锁 =========
+SET lock:order:1001 unique_token NX PX 30000
+```
+
+| 命令        | 作用         | 时间复杂度     |
+| ----------- | ------------ | -------------- |
+| SET         | 设置值       | O(1)           |
+| GET         | 获取值       | O(1)           |
+| MSET        | 批量设置     | O(N)           |
+| MGET        | 批量获取     | O(N)           |
+| INCR        | 整数加一     | O(1)           |
+| DECR        | 整数减一     | O(1)           |
+| INCRBY      | 增加指定整数 | O(1)           |
+| INCRBYFLOAT | 增加浮点数   | O(1)           |
+| APPEND      | 追加字符串   | 摊销 O(1)      |
+| STRLEN      | 获取字节长度 | O(1)           |
+| GETRANGE    | 获取指定范围 | O(N)           |
+| SETRANGE    | 修改指定范围 | 与写入长度有关 |
+| SETNX       | 不存在时写入 | O(1)           |
+
+String 主要有三种内部编码。
+
+| 编码   | 适用情况                                                |
+| ------ | ------------------------------------------------------- |
+| int    | 可以用有符号 64 位整数表示的特定字符串                  |
+| embstr | 较短的字符串  （连续内存分配）                          |
+| raw    | 较长的字符串或需要修改的字符串  （对象与 SDS 分开分配） |
+
+- 其中 embstr 和 raw 都涉及 SDS（Simple Dynamic String，简单动态字符串）
+
+**Hash（哈希）**
+
+Hash 是一个 Key 对应多个 Field-Value 键值对。  (嵌套 Map)
+
+```sh
+HSET user:1001 name Alice age 22 city Paris
+HGET user:1001 name   # Alice
+HGETALL user:1001
+HINCRBY user:1001 age 1   # 23
+HDEL user:1001 city
+```
+
+| 命令    | 作用             | 时间复杂度    |
+| ------- | ---------------- | ------------- |
+| HSET    | 设置字段         | 每个字段 O(1) |
+| HGET    | 获取字段         | O(1)          |
+| HMGET   | 获取多个字段     | O(N)          |
+| HGETALL | 获取全部字段和值 | O(N)          |
+| HDEL    | 删除字段         | O(N)          |
+| HEXISTS | 判断字段是否存在 | O(1)          |
+| HLEN    | 获取字段数量     | O(1)          |
+| HKEYS   | 获取所有字段     | O(N)          |
+| HVALS   | 获取所有字段值   | O(N)          |
+| HINCRBY | 原子增加字段值   | O(1)          |
+| HSCAN   | 增量遍历字段     | 完整遍历 O(N) |
+
+Hash 在 Redis 7.x 中主要有两种编码。
+
+| 编码                   | 适用情况                                                     |
+| ---------------------- | ------------------------------------------------------------ |
+| Listpack               | 字段较少、字段和值较短   (**紧凑连续内存**，但查找通常需要遍历) |
+| Hashtable (**哈希表**) | 字段较多或字段、值较大                                       |
+
+- 字段数量不超过 512，且字段名和值长度满足限制时，可以使用 Listpack
+
+| 对比维度     | String + JSON        | Hash                 |
+| ------------ | -------------------- | -------------------- |
+| 读取整个对象 | GET                  | HGETALL              |
+| 读取单个字段 | 通常需要反序列化     | HGET                 |
+| 修改单个字段 | 通常需要重写对象     | HSET                 |
+| 字段原子计数 | 普通 JSON 不直接支持 | HINCRBY              |
+| 嵌套对象     | JSON 原生支持        | 需要额外序列化       |
+| 内存占用     | 取决于数据和编码     | 小型 Hash 可能很紧凑 |
+| 编程灵活性   | 较高                 | 适合扁平对象         |
+
+- 如果对象通常整体读取、整体更新，优先考虑 String + JSON。
+- 如果对象经常进行字段级读取、修改和计数，可以优先考虑 Hash。
+
+例如商品详情缓存适合 String，购物车通常更适合 Hash。
+
+**List（列表）**
+
+List 是一个有序、允许重复元素的字符串序列。  （不是按照元素大小自动排序）
+
+- List 支持从两端插入和删除元素，因此可以实现队列、栈和双端队列
+
+| 命令   | 作用                                                     | 时间复杂度         |
+| ------ | -------------------------------------------------------- | ------------------ |
+| LPUSH  | 左侧插入                                                 | 每个元素 O(1)      |
+| RPUSH  | 右侧插入                                                 | 每个元素 O(1)      |
+| LPOP   | 左侧弹出                                                 | 单个元素 O(1)      |
+| RPOP   | 右侧弹出                                                 | 单个元素 O(1)      |
+| LLEN   | 获取长度                                                 | O(1)               |
+| LINDEX | 按下标查询                                               | O(N)               |
+| LRANGE | 获取指定范围                                             | O(S+N)             |
+| LREM   | 删除指定元素                                             | O(N+M)             |
+| LTRIM  | 保留指定范围                                             | 与删除元素数量有关 |
+| BLPOP  | 阻塞式左侧弹出  （如果队列为空，BLPOP 会等待新元素到达） | O(K)               |
+| BRPOP  | 阻塞式右侧弹出                                           | O(K)               |
+| LMOVE  | 原子地移动元素                                           | O(1)               |
+
+```sh
+RPUSH tasks A B C
+LRANGE tasks 0 -1
+# A B C
+LPOP tasks
+# A
+RPOP tasks
+# C
+=== 保存用户最近 100 条浏览记录 =====
+LPUSH history:1001 product:2001
+LTRIM history:1001 0 99
+# 查询最近 10 条：
+LRANGE history:1001 0 9
+```
+
+Redis 7.x 的 List 主要使用 Quicklist （双向链表与紧凑列表的结合）
+
+**Set（无序集合）**
+
+Set 是一个无序、元素唯一的字符串集合。
+
+```sh
+==== 点赞与去重 =====
+SADD article:1001:likes user:1
+SADD article:1001:likes user:2
+SADD article:1001:likes user:1
+SCARD article:1001:likes
+# 2
+```
+
+| 命令        | 作用             | 时间复杂度    |
+| ----------- | ---------------- | ------------- |
+| SADD        | 添加元素         | 每个元素 O(1) |
+| SREM        | 删除元素         | O(N)          |
+| SISMEMBER   | 判断元素是否存在 | O(1)          |
+| SCARD       | 获取元素数量     | O(1)          |
+| SMEMBERS    | 获取全部元素     | O(N)          |
+| SPOP        | 随机弹出元素     | 单个元素 O(1) |
+| SRANDMEMBER | 随机获取元素     | 单个元素 O(1) |
+| SINTER      | 交集             | 最坏 O(N×M)   |
+| SUNION      | 并集             | O(N)          |
+| SDIFF       | 差集             | O(N)          |
+| SSCAN       | 增量遍历         | 完整遍历 O(N) |
+
+Set 可以使用以下编码：
+
+| 编码      | 适用情况                               |
+| --------- | -------------------------------------- |
+| Intset    | 元素较少且全部为可编码整数             |
+| Listpack  | 满足条件的小型集合  （Redis 7.2 引入） |
+| Hashtable | 较大的普通集合                         |
+
+**Sorted Set（有序集合 / ZSet）**
+
+Sorted Set 在 Set 的基础上，为每个元素增加一个 Score（分数）。Redis 根据 Score 自动维护元素顺序。
+
+(Member 唯一，Score 可以重复)
+
+- Score 使用双精度浮点数表示。
+- Score 相同时，按 Member 的字节字典序排列。
+- 默认排序方向是 Score 从小到大
+
+```sh
+ZADD leaderboard 100 Alice 80 Bob 60 Tom
+ZRANGE leaderboard 0 -1 WITHSCORES
+# Tom     60
+# Bob     80
+# Alice   100  
+ZRANGE leaderboard 0 9 REV WITHSCORES  # 获取降序排行榜
+==== 滑动窗口限流 ====
+ZREMRANGEBYSCORE rate_limit:user:1001 -inf window_start
+ZCARD rate_limit:user:1001
+ZADD rate_limit:user:1001 current_timestamp request_id
+```
+
+
+
+| 命令             | 作用               | 时间复杂度        |
+| ---------------- | ------------------ | ----------------- |
+| ZADD             | 添加或更新元素     | 每个元素 O(log N) |
+| ZREM             | 删除元素           | O(M log N)        |
+| ZSCORE           | 获取元素分数       | O(1)              |
+| ZINCRBY          | 增加元素分数       | O(log N)          |
+| ZRANK            | 获取升序排名       | O(log N)          |
+| ZREVRANK         | 获取降序排名       | O(log N)          |
+| ZRANGE           | 按范围查询         | O(log N+M)        |
+| ZCARD            | 获取元素数量       | O(1)              |
+| ZCOUNT           | 统计分数区间内元素 | O(log N)          |
+| ZRANGEBYSCORE    | 按分数范围查询     | O(log N+M)        |
+| ZREMRANGEBYSCORE | 按分数范围删除     | O(log N+M)        |
+| ZPOPMIN          | 弹出最低分元素     | O(M log N)        |
+| ZPOPMAX          | 弹出最高分元素     | O(M log N)        |
+
+ZSet 主要有两种编码。
+
+| 编码                            | 适用情况       |
+| ------------------------------- | -------------- |
+| Listpack                        | 元素较少且较短 |
+| **Skiplist (跳表)** + Hashtable | 较大的有序集合 |
+
+ ZSet 同时需要解决两类问题：
+
+- 根据 Member 快速查找 Score。 —— HashTable
+- 根据 Score 快速查询排名和范围。—— Skiplist  根据 Score 维护顺序
+
+| 特性         | String   | Hash        | List     | Set      | ZSet         |
+| ------------ | -------- | ----------- | -------- | -------- | ------------ |
+| 存储结构     | 单个值   | Field-Value | 元素序列 | 元素集合 | Member-Score |
+| 是否有序     | —        | 否          | 按位置   | 否       | 按分数       |
+| 元素是否重复 | —        | Field 唯一  | 允许     | 不允许   | Member 唯一  |
+| 按成员查找   | O(1)     | O(1)        | O(N)     | O(1)     | O(1) 查分数  |
+| 范围查询     | 字节范围 | 不擅长      | 位置范围 | 不擅长   | 擅长         |
+| 集合运算     | 否       | 否          | 否       | 支持     | 支持         |
+| 典型用途     | 缓存     | 对象        | 队列     | 去重     | 排行榜       |
+
+**Bitmap（位图）**
+
+每个用户 ID 对应一个二进制位。
+
+- 本质上是 Redis String 提供的位操作能力，不是独立的 Redis 对象类型
+
+```sh
+==== 用户签到 =====
+SETBIT sign:1001:202612 0 1
+SETBIT sign:1001:202612 1 1
+SETBIT sign:1001:202612 4 1
+
+BITCOUNT sign:1001:202612   # 3
+==== 活跃用户统计 =====
+SETBIT active:day1 1001 1
+SETBIT active:day2 1001 1
+BITCOUNT active:day1  # 当天活跃用户数量
+# 两天内至少活跃过一次的用户
+BITOP OR active:result active:day1 active:day2
+BITCOUNT active:result
+```
+
+| 命令     | 作用                   | 时间复杂度 |
+| -------- | ---------------------- | ---------- |
+| SETBIT   | 设置指定 bit           | O(1)       |
+| GETBIT   | 获取指定 bit           | O(1)       |
+| BITCOUNT | 统计值为 1 的 bit 数量 | O(N)       |
+| BITOP    | 位运算                 | O(N)       |
+| BITPOS   | 查找指定 bit 的位置    | O(N)       |
+
+- Bitmap 最大的局限是需要能够将用户映射到合理的整数 offset。
+- 如果只有两个用户，ID 分别为 1 和 10 亿，那么直接使用 ID 作为 offset，仍可能占用大量内存。
+- 所以 Bitmap 特别适合状态为二值、ID 空间相对紧凑的场景
+
+**HyperLogLog（基数统计）**
+
+基数（Cardinality）指一个集合中不同元素的数量。实际项目中的 UV（Unique Visitor，独立访客数）就是典型的基数统计问题。
+
+- 如果业务只需要知道大致有多少独立访客，而不关心具体是哪些用户，就可以使用 HyperLogLog
+- Redis 的 HyperLogLog 使用最多约 12 KB 的核心数据空间，就可以进行大规模近似基数统计。其标准相对误差约为 0.81%。 (不会随访客数量线性增长)
+
+HyperLogLog 的核心思想是利用哈希值中的随机性估计不同元素的数量。观察到很长的前导零序列，通常意味着参与统计的不同元素可能很多。
+
+```sh
+PFADD uv:day1 user1 user2 user1 user3
+PFCOUNT uv:day1
+# 合并多个日期的 UV
+PFMERGE uv:week uv:day1 uv:day2 uv:day3
+PFCOUNT uv:week
+```
+
+| 命令    | 作用                 | 时间复杂度         |
+| ------- | -------------------- | ------------------ |
+| PFADD   | 添加元素             | 每个元素 O(1)      |
+| PFCOUNT | 估算基数             | 单个 Key O(1)      |
+| PFMERGE | 合并多个 HyperLogLog | O(N)，常数成本较高 |
+
+| 特性                 | Set            | Bitmap             | HyperLogLog |
+| -------------------- | -------------- | ------------------ | ----------- |
+| 精确统计             | 是             | 是                 | 否          |
+| 判断指定用户是否存在 | 支持           | 支持               | 不支持      |
+| 获取全部用户         | 支持           | 可扫描并映射       | 不支持      |
+| 内存开销             | 随元素数量增长 | 随最大 offset 增长 | 有固定上界  |
+| 用户 ID 要求         | 任意字符串     | 整数映射           | 任意字符串  |
+| 删除单个成员         | 支持           | 支持               | 不支持      |
+| 典型场景             | 点赞、好友     | 签到、活跃状态     | 海量 UV     |
+
+**GEO（地理位置）**
+
+GEO 提供了基于经纬度的空间查询能力。
+
+```sh
+GEOADD shops 116.397 39.908 shop1
+GEOADD shops 116.410 39.915 shop2
+GEOPOS shops shop1
+GEODIST shops shop1 shop2 km
+# 查询某个坐标附近 3 公里的商家
+GEOSEARCH shops
+    FROMLONLAT 116.397 39.908
+    BYRADIUS 3 km
+    ASC
+    COUNT 10
+    WITHDIST
+```
+
+| 命令           | 作用                     |
+| -------------- | ------------------------ |
+| GEOADD         | 添加经纬度               |
+| GEOPOS         | 查询经纬度               |
+| GEODIST        | 计算距离                 |
+| GEOSEARCH      | 查询指定范围内的位置     |
+| GEOHASH        | 获取 Geohash 表示        |
+| GEOSEARCHSTORE | 将查询结果保存到其他 Key |
+
+GEOADD 的单个元素操作复杂度为 O(log N)，GEOPOS 和 GEODIST 的单个位置查询通常为 O(1)，GEOSEARCH 的成本与候选区域和匹配元素数量有关。
+
+- GEO 本质上使用 ZSet：Member = 地理位置对应的对象 ID ；Score  = 经纬度经过空间编码后的数值
+- 它使用类似 Geohash 的空间编码思想，将二维经纬度转换为一维数值，再利用 ZSet 的范围查询能力筛选候选位置，最后计算实际距离。
+
+> GEO 查询的是地理距离，而不是实际驾车距离或道路导航距离
+
+**Stream（消息流）**
+
+Stream 是 Redis 5.0 引入的数据类型，主要用于消息流和消息队列场景。相比 List，它提供了更完整的消息消费机制。（一个追加式消息日志）
+
+每条消息拥有：
+
+- 唯一的消息 ID。  `毫秒时间部分 - 序列号部分`  （区分同一时间部分下的多条消息）
+- 一个或多个 Field-Value。
+- 在 Stream 中的顺序位置。
+
+```sh
+XADD orders * order_id 1001 status created  # 使用 * 可以自动生成 ID
+# 生产者
+XADD orders * order_id 1001
+XADD orders * order_id 1002
+# 消费者
+XREAD COUNT 10 STREAMS orders 0-0
+# 阻塞等待新消息
+XREAD BLOCK 5000 STREAMS orders $
+```
+
+| 命令          | 作用                   |
+| ------------- | ---------------------- |
+| XADD          | 添加消息               |
+| XLEN          | 获取消息数量           |
+| XRANGE        | 按 ID 范围查询         |
+| XREVRANGE     | 反向范围查询           |
+| XREAD         | 读取消息               |
+| XGROUP CREATE | 创建消费者组           |
+| XREADGROUP    | 消费者组读取消息       |
+| XACK          | 确认消息处理完成       |
+| XPENDING      | 查看待确认消息         |
+| XCLAIM        | 转移待确认消息的归属   |
+| XAUTOCLAIM    | 自动扫描并转移超时消息 |
+| XTRIM         | 裁剪历史消息           |
+| XDEL          | 删除指定消息           |
+
+消费者组（Consumer Group）：允许多个消费者共同处理一个 Stream 中的消息。
+
+- 同一消费者组内，新消息通常分配给其中一个消费者。不同消费者组可以分别消费同一条消息。
+
+```sh
+# 创建消费者组
+XGROUP CREATE orders workers 0 MKSTREAM
+# 消费者 A 获取消息
+XREADGROUP GROUP workers consumerA
+    COUNT 1 BLOCK 5000
+    STREAMS orders >
+```
+
+PEL（Pending Entries List，待确认消息列表）：消费者获取消息后，如果没有使用 NOACK，Redis 会记录该消息已经分配给某个消费者，但尚未确认处理完成。业务处理成功后：
+
+```
+XACK orders workers 1800000000000-0
+```
+
+Redis 会从消费者组的 PEL 中移除对应记录。 **XACK 不会直接删除 Stream 中的原始消息。**
+
+Stream 主要使用 Radix Tree（基数树）和 Listpack。
+
+- Radix Tree 负责组织和索引消息块，Listpack 用于紧凑存储消息内容。
+
+**Pub/Sub（发布订阅）**
+
+> 不是独立的数据类型。
+
+**核心原理**：生产者向 Channel（频道）发布消息，所有当前订阅该频道的客户端都会收到消息。
+
+```sh
+# 订阅
+SUBSCRIBE cache:invalidate
+# 发布
+PUBLISH cache:invalidate "product:1001"
+```
+
+Pub/Sub 不保存历史消息，也没有 ACK 和 PEL。如果订阅者断线期间有消息发布，那么该订阅者通常无法在重新连接后补收这些消息。它提供的是至多一次（At-most-once）的消息传递语义。
+
+- 适合实时通知、非关键事件广播、允许丢失的缓存失效通知等场景。
+
+- 不适合直接作为要求可靠消费的订单、支付消息队列。
+
+| 对比维度           | List           | Pub/Sub  | Stream          |
+| ------------------ | -------------- | -------- | --------------- |
+| 保存消息           | 是             | 否       | 是              |
+| 离线后读取历史消息 | 未被弹出时可以 | 不可以   | 保留期间可以    |
+| 广播               | 不直接支持     | 支持     | 多消费者组支持  |
+| 消费者组           | 不支持         | 不支持   | 支持            |
+| ACK                | 需要自行实现   | 不支持   | 支持            |
+| 消息重试           | 需要自行实现   | 不支持   | 可基于 PEL 实现 |
+| 消息 ID            | 无原生机制     | 无       | 有              |
+| 典型场景           | 简单任务队列   | 实时广播 | 可靠消息消费    |
+
+注意：Redis 可以通过 List、Pub/Sub 和 Stream 实现不同形式的消息通信。其中 Stream 提供消费者组、消息 ID、ACK 和 PEL，更适合需要可靠消费的场景。但对于复杂消息路由、长期消息存储、高吞吐事件日志等需求，还需要根据业务考虑 Kafka、RabbitMQ 等专业消息中间件。
+
+**Bitfield（位域）**
+
+Bitfield 是 Bitmap 的扩展。Bitfield 可以将多个 bit 组合成一个整数。
+
+```sh
+BITFIELD counters SET u8 0 100
+
+BITFIELD counters GET u8 0
+
+BITFIELD counters INCRBY u8 0 1
+```
+
+- 用于紧凑计数器、状态编码、游戏属性等需要节省空间的场景。
+
+| 业务需求         | 推荐数据类型  | 核心命令           |
+| ---------------- | ------------- | ------------------ |
+| 商品详情缓存     | String        | SET、GET           |
+| 登录 Session     | String / Hash | SET、HSET          |
+| 文章浏览量       | String        | INCR               |
+| 分布式锁         | String        | SET NX PX          |
+| 用户属性         | Hash          | HSET、HGET         |
+| 购物车           | Hash          | HINCRBY            |
+| 简单任务队列     | List          | RPUSH、BLPOP       |
+| 最近浏览记录     | List          | LPUSH、LTRIM       |
+| 点赞用户记录     | Set           | SADD、SISMEMBER    |
+| 共同好友         | Set           | SINTER             |
+| 随机抽奖         | Set           | SPOP               |
+| 游戏排行榜       | ZSet          | ZADD、ZREVRANK     |
+| 延迟任务         | ZSet          | ZRANGEBYSCORE      |
+| 滑动窗口限流     | ZSet          | ZADD、ZCARD        |
+| 固定窗口限流     | String        | INCR               |
+| 用户签到         | Bitmap        | SETBIT、BITCOUNT   |
+| 精确活跃用户统计 | Bitmap / Set  | BITCOUNT、SCARD    |
+| 海量 UV 统计     | HyperLogLog   | PFADD、PFCOUNT     |
+| 附近商家         | GEO           | GEOSEARCH          |
+| 可靠消息消费     | Stream        | XREADGROUP、XACK   |
+| 实时消息广播     | Pub/Sub       | PUBLISH、SUBSCRIBE |
+
+```mermaid
+flowchart LR
+    A[分析业务数据] --> B{主要需求}
+    B -->|单值或整体对象| C[String]
+    B -->|字段级读写| D[Hash]
+    B -->|维护位置顺序| E[List]
+    B -->|元素唯一与集合运算| F[Set]
+    B -->|分数与排名| G[ZSet]
+    B -->|二值状态| H[Bitmap]
+    B -->|近似基数统计| I[HyperLogLog]
+    B -->|空间范围查询| J[GEO]
+    B -->|可靠消息消费| K[Stream]
+    B -->|实时广播| L[Pub/Sub]
+```
+
