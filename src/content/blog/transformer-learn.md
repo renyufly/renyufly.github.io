@@ -17,7 +17,7 @@ Transformer 是一种以 Attention（注意力机制）为核心的神经网络�
 
 核心任务是：**根据已有的 Token 序列，预测下一个 Token 的概率分布**
 
-可以表示为：  $ P(x_{t+1}\mid x_1,x_2,\ldots,x_t) $
+可以表示为： $P(x_{t+1}\mid x_1,x_2,\ldots,x_t)$
 
 其中 $x_1,\ldots,x_t$ 是已经存在的 Token，$x_{t+1}$ 是下一个待预测的 Token
 
@@ -176,7 +176,7 @@ Tokenizer 已经将文本转换成了整数，但是这些整数只是编号，�
 
 假设词表大小为 7，每个 Token 使用 4 维向量表示。
 
-那么 Embedding Matrix 的形状为： $ E\in\mathbb R^{7\times4} $
+那么 Embedding Matrix 的形状为： $E\in\mathbb R^{7\times4}$
 
 - 即三个 Token ID 转换成三个 4 维向量
 
@@ -267,17 +267,17 @@ flowchart TD
 
 为每个位置生成一个与 Embedding 维度相同的向量，然后将两个向量相加。
 
-$ X_{pos}=E_{token}+PE_{pos} $
+$X_{pos}=E_{token}+PE_{pos}$
 
-假设 Embedding 维度为 4： $ E_{\text{狗}}=[0.2,0.5,0.8,0.1] $
+假设 Embedding 维度为 4： $E_{\text{狗}}=[0.2,0.5,0.8,0.1]$
 
 > 这里的token ID 是通过 Embedding 查表 得到
 
-位置 0 的编码为： $ PE_0=[0,1,0,1] $
+位置 0 的编码为： $PE_0=[0,1,0,1]$
 
 > 这里的 位置编码 通过 位置编码函数得到。
 
-那么位置 0 的“狗”的输入向量就是： $ X_0=[0.2,1.5,0.8,1.1] $
+那么位置 0 的“狗”的输入向量就是： $X_0=[0.2,1.5,0.8,1.1]$
 
 - 同一个 Token，出现在不同位置时，输入 Transformer 的向量也会不同
 
@@ -303,7 +303,7 @@ RoPE 则是在每层 Attention 内部，对 Query 和 Key 进行位置相关的�
 
 - 标准 RoPE 不旋转 Value，只旋转 Query 和 Key
 
-- 因为 Attention 中决定 Token 之间匹配程度的操作是： $ QK^T $
+- 因为 Attention 中决定 Token 之间匹配程度的操作是： $QK^T$
 
   只要让 Q 和 K 的内积包含位置信息，就能够使 Attention 的权重感知位置
 
@@ -313,17 +313,17 @@ RoPE 不改变张量形状，也不改变被旋转向量的数学范数，只改
 
 > 线性代数中的二维旋转矩阵：
 >
-> 假设有一个二维向量：  $ x= \begin{bmatrix} x_1\\x_2 \end{bmatrix} $
+> 假设有一个二维向量：  $x= \begin{bmatrix} x_1\\x_2 \end{bmatrix}$
 >
-> 将它逆时针旋转角度 $\theta$：  $ R_\theta= \begin{bmatrix} \cos\theta&-\sin\theta\\ \sin\theta&\cos\theta \end{bmatrix} $
+> 将它逆时针旋转角度 $\theta$：  $R_\theta= \begin{bmatrix} \cos\theta&-\sin\theta\\ \sin\theta&\cos\theta \end{bmatrix}$
 >
-> 旋转后的向量为：  $ x'=R_\theta x $
+> 旋转后的向量为：  $x'=R_\theta x$
 >
 > 展开就是：
 >
-> $ x'_1=x_1\cos\theta-x_2\sin\theta $
+> $x'_1=x_1\cos\theta-x_2\sin\theta$
 >
-> $ x'_2=x_1\sin\theta+x_2\cos\theta $
+> $x'_2=x_1\sin\theta+x_2\cos\theta$
 >
 > - 例如向量 $[1,0]$ 旋转 90° 后变为 $[0,1]$。
 
@@ -331,7 +331,7 @@ RoPE 不改变张量形状，也不改变被旋转向量的数学范数，只改
 
 例如一个 Attention Head 的维度为 128。RoPE 的基本思想是将高维向量拆分成多个二维向量对，然后分别进行旋转。
 
-- 不同的二维向量对使用不同的旋转频率：  $ \theta_i=10000^{-2i/d_h} $
+- 不同的二维向量对使用不同的旋转频率：  $\theta_i=10000^{-2i/d_h}$
 
 ```mermaid
 flowchart TD
@@ -738,9 +738,9 @@ flowchart TD
 
 Q 来自一个序列，而 K、V 来自另一个序列。
 
-$ Q=XW_Q $
+$Q=XW_Q$
 
-$ K=YW_K,\quad V=YW_V $
+$K=YW_K,\quad V=YW_V$
 
 ```mermaid
 flowchart TD
@@ -822,11 +822,11 @@ FlashAttention （**优化的是计算执行方式，并没有改变标准 Atten
 
 因此标准 MHA 整体的时间复杂度为：
 
-$ O(Sd^2+S^2d) $
+$O(Sd^2+S^2d)$
 
 如果只讨论核心 Attention 计算，不包含输入输出线性投影，则为：
 
-$ \boxed{O(S^2d)} $
+$\boxed{O(S^2d)}$
 
 
 
@@ -896,9 +896,9 @@ MHA、MQA、GQA 都是 Attention 的不同实现结构，**它们的核心区别
 
 单头 Attention：
 
-$ Q=XW_Q,\quad K=XW_K,\quad V=XW_V $
+$Q=XW_Q,\quad K=XW_K,\quad V=XW_V$
 
-$ O=\operatorname{Softmax} \left(\frac{QK^T}{\sqrt{d_k}}+M\right)V $
+$O=\operatorname{Softmax} \left(\frac{QK^T}{\sqrt{d_k}}+M\right)V$
 
 多头 Attention 就是使用多组不同的投影矩阵，分别执行上述计算，再将结果合并：
 
@@ -1066,17 +1066,17 @@ flowchart TD
 
 计算过程为：
 
-$ O_1=\operatorname{Attention}(Q_1,K_1,V_1) $
+$O_1=\operatorname{Attention}(Q_1,K_1,V_1)$
 
-$ O_2=\operatorname{Attention}(Q_2,K_2,V_2) $
+$O_2=\operatorname{Attention}(Q_2,K_2,V_2)$
 
-$ O_3=\operatorname{Attention}(Q_3,K_3,V_3) $
+$O_3=\operatorname{Attention}(Q_3,K_3,V_3)$
 
-$ O_4=\operatorname{Attention}(Q_4,K_4,V_4) $
+$O_4=\operatorname{Attention}(Q_4,K_4,V_4)$
 
 最后将四组输出拼接，再进行一次线性变换：
 
-$ Y=\operatorname{Concat}(O_1,O_2,O_3,O_4)W_O $
+$Y=\operatorname{Concat}(O_1,O_2,O_3,O_4)W_O$
 
 QKV 投影后，将最后一个维度拆成多个 Head：
 
@@ -1141,13 +1141,13 @@ flowchart TD
 
 计算过程：
 
-$ O_1=\operatorname{Attention}(Q_1,K_1,V_1) $
+$O_1=\operatorname{Attention}(Q_1,K_1,V_1)$
 
-$ O_2=\operatorname{Attention}(Q_2,K_1,V_1) $
+$O_2=\operatorname{Attention}(Q_2,K_1,V_1)$
 
-$ O_3=\operatorname{Attention}(Q_3,K_2,V_2) $
+$O_3=\operatorname{Attention}(Q_3,K_2,V_2)$
 
-$ O_4=\operatorname{Attention}(Q_4,K_2,V_2) $
+$O_4=\operatorname{Attention}(Q_4,K_2,V_2)$
 
 - **主要的系统价值是减少 KV Cache 和显存带宽压力，而不是降低 Attention 核心的时间复杂度**
 
@@ -1164,7 +1164,7 @@ $ O_4=\operatorname{Attention}(Q_4,K_2,V_2) $
 
 KV Cache 的理论大小为：
 
-$ \boxed{ M_{\text{KV}}= 2\times L\times B\times S \times H_{kv}\times d_h\times P } $
+$\boxed{ M_{\text{KV}}= 2\times L\times B\times S \times H_{kv}\times d_h\times P }$
 
 其中：
 
@@ -1424,17 +1424,17 @@ print(output.shape)  # 预期：torch.Size([2, 16, 512])
 
 Transformer 中，Projection 本质上就是**使用一个可训练的权重矩阵，对输入向量进行线性变换**。
 
-$ y=xW $
+$y=xW$
 
 **QKV Projection ：**
 
 使用三组不同的权重矩阵，将同一个输入向量转换成三种不同用途的向量。
 
-$ Q=XW_Q $
+$Q=XW_Q$
 
-$ K=XW_K $
+$K=XW_K$
 
-$ V=XW_V $
+$V=XW_V$
 
 - **用于计算匹配分数的特征，与用于传递信息的特征，不一定需要相同**。
 
@@ -1832,29 +1832,29 @@ flowchart LR
 
 > 原始 Transformer 通常采用 $d_{\text{ff}}=4d_{\text{model}}$
 
-假设输入向量为：$ x=[1,2] $
+假设输入向量为：$x=[1,2]$
 
 1.线性变换（升维）：
 
-假设权重矩阵为： $ W_1= \begin{bmatrix} 1&-1&2&0\\ 2&1&-1&-2 \end{bmatrix} $
+假设权重矩阵为： $W_1= \begin{bmatrix} 1&-1&2&0\\ 2&1&-1&-2 \end{bmatrix}$
 
-那么： $ z=xW_1=[5,1,0,-4] $
+那么： $z=xW_1=[5,1,0,-4]$
 
 - 向量从 2 维变成了 4 维。
 
 2.非线性激活
 
-使用 ReLU 激活函数： $ \operatorname{ReLU}(z)=\max(0,z) $
+使用 ReLU 激活函数： $\operatorname{ReLU}(z)=\max(0,z)$
 
-因此： $ a=[5,1,0,0] $
+因此： $a=[5,1,0,0]$
 
 - 负数被置为零，正数保持不变
 
 3.线性变换（降维）
 
-假设第二个权重矩阵为： $ W_2= \begin{bmatrix} 1&2\\ -1&1\\ 2&0\\ 1&3 \end{bmatrix} $
+假设第二个权重矩阵为： $W_2= \begin{bmatrix} 1&2\\ -1&1\\ 2&0\\ 1&3 \end{bmatrix}$
 
-那么： $ y=aW_2=[4,11] $
+那么： $y=aW_2=[4,11]$
 
 
 
@@ -2511,15 +2511,15 @@ flowchart TD
 
 
 
-假设已有 Token 序列： $ x_1,x_2,x_3,\ldots,x_t $
+假设已有 Token 序列： $x_1,x_2,x_3,\ldots,x_t$
 
-模型计算下一个 Token 的条件概率分布： $ P(x_{t+1}\mid x_1,x_2,\ldots,x_t) $
+模型计算下一个 Token 的条件概率分布： $P(x_{t+1}\mid x_1,x_2,\ldots,x_t)$
 
-选出下一个 Token 后，将其追加到序列中，再计算： $ P(x_{t+2}\mid x_1,x_2,\ldots,x_{t+1}) $
+选出下一个 Token 后，将其追加到序列中，再计算： $P(x_{t+2}\mid x_1,x_2,\ldots,x_{t+1})$
 
 整个序列的概率可以分解为：
 
-$ P(x_1,\ldots,x_n) =\prod_{t=1}^{n}P(x_t\mid x_{<t}) $
+$P(x_1,\ldots,x_n) =\prod_{t=1}^{n}P(x_t\mid x_{<t})$
 
 - 其中 $x_{<t}$ 表示第 $t$ 个 Token 之前的所有 Token
 
@@ -2545,7 +2545,7 @@ $ P(x_1,\ldots,x_n) =\prod_{t=1}^{n}P(x_t\mid x_{<t}) $
 >
 > 但是 Transformer Block 最终输出的仍然是一个隐藏向量，而不是文字：
 >
-> 例如： $ h=[0.2,0.7,-0.3,\ldots] $
+> 例如： $h=[0.2,0.7,-0.3,\ldots]$
 >
 > 假设 Hidden Size 为 4096，那么这个向量就有 4096 个元素。
 
@@ -2580,13 +2580,13 @@ flowchart TD
 
 那么：
 
-$ W_{\text{lm}}\in\mathbb R^{4096\times150000} $
+$W_{\text{lm}}\in\mathbb R^{4096\times150000}$
 
-$ \text{logits}=hW_{\text{lm}} $
+$\text{logits}=hW_{\text{lm}}$
 
 维度变化：
 
-$ [1,4096]\times[4096,150000] \rightarrow[1,150000] $
+$[1,4096]\times[4096,150000] \rightarrow[1,150000]$
 
 得到 150000 个数值，每个数值对应词表中的一个 Token。
 
@@ -3764,7 +3764,7 @@ for tokens in dataloader:
 
 权重显存的理论计算公式：
 
-$ M=N\times\frac{b}{8} $
+$M=N\times\frac{b}{8}$
 
 其中：
 
@@ -3794,19 +3794,19 @@ weights = [-1.0, -0.5, 0.0, 0.3, 0.8, 1.0]
 
 我们希望将它们映射到 INT8 的对称整数范围：
 
-$ [-127,127] $
+$[-127,127]$
 
 首先计算缩放系数：
 
-$ s=\frac{\max(|W|)}{127} =\frac{1}{127}\approx0.007874 $
+$s=\frac{\max(|W|)}{127} =\frac{1}{127}\approx0.007874$
 
 然后进行量化（Quantize）：
 
-$ q=\operatorname{round}\left(\frac{x}{s}\right) $
+$q=\operatorname{round}\left(\frac{x}{s}\right)$
 
 需要恢复浮点数时，进行反量化（Dequantize）：
 
-$ \hat{x}=q\times s $
+$\hat{x}=q\times s$
 
 
 
@@ -3820,9 +3820,9 @@ $ \hat{x}=q\times s $
 
 其通用公式为：
 
-$ q=\operatorname{round}\left(\frac{x}{s}\right)+z $
+$q=\operatorname{round}\left(\frac{x}{s}\right)+z$
 
-$ \hat{x}=s(q-z) $
+$\hat{x}=s(q-z)$
 
 其中：
 
@@ -3927,6 +3927,12 @@ print("量化误差:", (weight - restored).abs())
 | SmoothQuant | 通过等价缩放，将部分激活值量化难度转移到权重             |
 | FP8         | 使用 8 bit 浮点格式进行低精度存储和计算                  |
 | GGUF        | **模型文件格式**，支持多种量化权重表示，并非单一量化算法 |
+
+
+
+## MoE
+
+
 
 
 

@@ -1,25 +1,18 @@
 ---
-title: "fintech-learn"
+title: "FinTech 金融科技"
 description: ''
-date: "2026-12-05T21:06:30.208Z"
+date: "2026-12-05"
 updatedDate: "2026-12-05"
-draft: true
-sticky: false
-heroImage: ''
-showHeroImage: false
-tags: []
-categories: []
-series: []
-comments: true
-sidebar:
-  enable: true
-  toc: true
-  relatedPosts: true
+language: zh-CN
+tags:
+  - FinTech
+categories:
+  - FinTech
+comments: false
 ---
 
-# fintech-learn
+# FinTech 金融科技
 
-Start writing here.
 
 **经济学（Economics）研究社会如何配置稀缺资源 ** —— 时间（Time）、收益（Return）、风险（Risk）
 
