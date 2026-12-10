@@ -681,3 +681,127 @@ print(
 | `BaseSettings`             | 环境变量配置管理  |
 | `default_factory`          | 动态生成默认值    |
 | `Field(discriminator=...)` | 判别联合          |
+
+
+
+## MCP
+
+Model Context Protocol  (Anthropic 发起)：
+
+
+
+
+
+
+
+## ACP
+
+Agent Client Protocol（智能体客户端协议）：一种开放的通信标准，专门用来规范代码编辑器/编排台（Client，如 Zed、Orca、T3、JetBrains 等）**与**编程智能体（Agent，如 Claude Code、Codex、Gemini CLI、OpenCode 等）之间的标准化连接与交互。
+
+只要编辑器实现了 ACP 客户端接口，Agent 实现了 ACP 服务端接口，**任何支持 ACP 的编排工具或 IDE 都可以即插即用地接入任何支持 ACP 的 Coding Agent**，无需重复开发适配层。
+
+
+
+ACP 底层通常基于 **JSON-RPC**（通过本地进程的标准输入输出 `stdio` 或网络传输进行通信），它为客户端和 Agent 之间定义了一套标准化的生命周期与交互语言：
+
+- **会话与上下文管理（Session & Context）**：客户端如何向 Agent 初始化工作区、传递打开的文件、选中的代码块、图片或附件。
+- **流式思考与工具调用展示（Streaming & Tool Calls）**：Agent 在执行任务时，如何实时向界面回传推理过程（Thinking）、文件读写请求、终端命令执行状态，而不需要客户端去解析终端里的 ANSI 乱码字符。
+- **人类审批与权限控制（Permissions & HITL）**：当 Agent 想要修改敏感文件或执行高危终端命令时，通过标准协议弹出审批请求，允许用户点击“允许 / 拒绝”。
+- **代码差异与应用（Diffs & Edits）**：Agent 生成代码修改后，以结构化的 Diff 格式回传给编辑器进行高亮预览和一键采纳，而不是在黑框终端里打印纯文本。
+
+
+
+## A2A
+
+Agent-to-Agent Protocol  (Google 等发起)：让不同系统、不同框架下的多个智能体能够互相发现、委派任务并协作（智能体之间的“社交与分工协议”）。
+
+
+
+| **协议名称** | **全称**                                  | **连接对象**                       | **核心解决的问题（类比）**                                   |
+| ------------ | ----------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
+| **MCP**      | Model Context Protocol (Anthropic 发起)   | **Agent ↔ 工具 / 数据源**          | 让 AI 能连接数据库、GitHub、浏览器、本地文件等外部工具（给 Agent 装上“手和眼”）。 |
+| **ACP**      | Agent Client Protocol (由 Zed 等社区推动) | **编辑器 / 编排台 ↔ Coding Agent** | 让 IDE、T3、Orca 这类前端界面能统一加载、控制并展示不同厂商的 Coding Agent（统一“驾驶舱与引擎”的接口）。 |
+| **A2A**      | Agent-to-Agent Protocol (Google 等发起)   | **Agent ↔ Agent**                  | 让不同系统、不同框架下的多个智能体能够互相发现、委派任务并协作（智能体之间的“社交与分工协议”）。 |
+
+
+
+
+
+## Agent编排工具
+
+T3 code, Orca 和 Paseo 是  **AI 编程智能体编排工具（Agent Orchestration / Agent Development Environment, ADE）**
+
+心作用不是取代你现有的 AI 编程工具（如 Claude Code、OpenAI Codex、Gemini CLI、OpenCode、Cursor CLI 等），而是作为它们的**统一管理控制台**。
+
+通过利用 Git Worktree（工作树）隔离代码环境，它们可以让你在一台或多台机器上同时并行运行多个编程 Agent，避免代码冲突，并支持通过手机端远程监控、审批或接管任务。 
+
+- T3 (T3 Code) — “对话流优先”的多模型协作中心：
+  - 可以在同一个对话线程（Thread）中途切换不同的底层模型，或者让一个 Agent（例如 Claude）把执行任务直接移交给另一个 Agent（例如 Codex）。
+  - 跨机器联动：支持将多台电脑的 T3 环境配对连接，可以直接在本地线程中向远程机器委派子任务（Subagent）
+  - 工作流集成：内置一键创建 Pull Request（PR）等功能，整体上手门槛较低，适合习惯以对话方式指挥多个 AI 接力干活
+- Orca — “全功能桌面工作台”型 ADE：
+  - IDE 级的完整集成：每个任务都有独立的 Git Worktree、内置代码编辑器、Diff 差异对比器、终端，甚至内置了带 Design Mode 的浏览器预览标签页
+  - 协调者机制（Coordinator）与自动化：内置主控 Agent 负责拆解任务并分发给多个 Worker Agent，只有在需要人类做关键决策时才会向你的手机发送通知。此外还支持定时任务以及对接 Slack、Linear 和 GitHub 的自动化机器人（Bots）
+- Paseo — “隐私至上、原生全平台”的轻量编排器：偏重聊天与任务流
+  - 极致的隐私与独立性：零遥测（No telemetry）、不强制注册账号。远程连接支持端到端加密中继（E2EE Relay），也可以直接走 Tailscale 或局域网直连
+  - 高度可扩展的插件与技能体系
+  - 对话与多端同步优先（原生移动端体验极佳）
+
+
+
+## Coding Agent
+
+**Coding Agent（AI 编程智能体）** 是指能够自主理解复杂的软件开发需求，并**端到端执行多步骤编程任务**的 AI 系统。
+
+具备自主规划（Planning）、调用工具（Tool Use）、读写多个文件、执行终端命令（Terminal）、运行测试并根据报错自我修复（Self-debugging）的能力。
+
+按使用形态主要分为**命令行终端（CLI）工具**、**AI 原生 IDE / 编辑器插件**以及**云端全自动/异步 Agent**三大类：
+
+CLI：
+
+- **Claude Code (Anthropic)**：目前行业标杆级的终端 Coding Agent。代码理解、跨文件重构和自主排错能力极强，支持 MCP（Model Context Protocol）扩展外部工具。
+
+- **OpenAI Codex CLI**：OpenAI 推出的开源本地终端 Agent，可直接在本地环境中读写代码、运行命令并结合推理模型解决复杂问题。
+
+- **Gemini CLI (Google)**：Google 推出的开源终端 Agent，依托 Gemini 系列的超长上下文窗口（百万级 Token）和免费/高额度调用优势，非常适合一次性吃透整个大型仓库。
+
+- **OpenCode / Aider**：社区极具代表性的开源终端 Agent。支持自由接入几乎所有大模型 API，Aider 在 Git 自动化提交和代码 Diff 精确度上口碑极佳，OpenCode 则凭借现代化的 TUI（终端界面）和高度可扩展性成为开源热门。
+
+- Qwen Code (阿里通义)：基于开源生态并针对 Qwen-Coder 系列模型深度优化的终端 Coding Agent，在代码生成和本地工程理解上表现出色。
+
+  Kimi CLI / GLM 生态工具：月之暗面（Kimi）和智谱（GLM）等头部厂商均在推动自家代码模型与命令行 Agent（如通过 Anthropic/OpenAI 兼容协议接入 Claude Code 或自研 CLI）的深度整合。
+
+
+
+- Grok / Cursor：目前最流行的 AI 原生代码编辑器（基于 VS Code）。其核心的 Composer / Agent 模式 可以自动检索整个代码库、同时创建或修改几十个文件，并在后台自动运行终端命令验证结果。
+
+- Trae (字节跳动)：字节推出的免费 AI 原生 IDE（对标 Cursor），内置 Builder 模式（即 Coding Agent），支持从零到一通过自然语言对话构建完整项目，深度集成了国内主流模型（如豆包、DeepSeek 等）以及海外模型。
+
+  通义灵码 (阿里云)：国内装机量最大的智能编程助手之一，目前已升级支持 AI 程序员（Agent 模式），支持多文件协同修改、工程级代码理解以及自主执行终端命令排查错误。
+
+- Windsurf (Codeium)：Cursor 的主要竞争对手，主打名为 Cascade 的 Agent 引擎，能够深度感知开发者的实时操作流（编辑、终端输出、剪贴板等）并主动推进下一步开发。
+
+- GitHub Copilot (Agent Mode & Workspace)：微软/GitHub 推出的官方体系，目前不仅支持 IDE 内的 Agent 模式，还能直接在 GitHub 网页端指派 Issue 给 Copilot Agent，由它在后台自动写代码并提交 Pull Request（PR）。
+
+- Cline / Roo Code：VS Code 上最火的开源 Agent 插件，支持自定义接入各类模型，提供极高的自主权（可自动操作浏览器进行前端测试、执行终端命令等）。
+
+云端异步 / 全自动软件：
+
+- Devin (Cognition AI)：全球首个引发轰动的“AI 软件工程师”。拥有独立的云端沙盒环境（内置浏览器、终端和编辑器），支持通过 Slack 或网页下达任务，能够独立完成从调研、写代码、部署到修 Bug 的全流程。
+
+- Jules (Google)：Google 推出的云端异步 Coding Agent，直接集成于 GitHub 仓库，可在后台静默完成依赖升级、Bug 修复和编写测试等任务并生成 PR。
+
+- Factory / Sweep：专注于企业级研发工作流，直接对接 Jira、Linear、GitHub，自动将工单转化为可合并的代码 PR
+
+
+
+
+
+
+
+
+
+
+
+## Harness 工具
+

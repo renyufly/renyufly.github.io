@@ -20,20 +20,77 @@ comments: false
 Reinforcement Learning: An Introduction  (Richard S. Sutton, Andrew G. Barto)
 Second Edition - MIT Press,  2018
 
+```
+RL Fundamentals
+MDP、Bellman Equation、Value Function
+
+Classical RL
+DP、MC、TD、SARSA、Q-Learning
+
+Deep RL
+PyTorch、DQN、Function Approximation
+
+Policy Optimization
+Policy Gradient、Actor-Critic、GAE、PPO
+
+LLM Reinforcement Learning
+RLHF、GRPO、RLVR、Rollout
+
+RL Infrastructure
+verl、vLLM、分布式训练、GPU 性能优化
+```
+
+```
+第一层：RL Algorithm
+
+能够独立推导强化学习公式，从零实现 DQN、Actor-Critic、PPO、GAE、GRPO，理解算法成立的条件及局限性。
+
+
+
+
+第二层：LLM Post-Training
+
+理解 SFT、Reward Model、RLHF、RLVR、DPO，以及从 Rollout 到参数更新的完整数据流和梯度流。
+
+
+
+
+第三层：AI Infra / ML Systems
+
+能够设计分布式 RL 训练系统，分析显存、通信、吞吐、调度、GPU 利用率和 Policy Staleness，并通过 Profiling 定位性能瓶颈
+```
+
+
+
+
+
 ## 第一章.强化学习介绍
 
 强化学习（RL）是一种机器学习方法：让智能体（Agent）通过不断尝试动作、观察结果、获得奖励，并从经验中学习如何做出更好的决策。 
 
-学习应该做什么 (learning what to do) — 学习如何根据不同的情况选择相应的动作，从而最大化一个数值形式的奖励信号 (maximize a numerical reward signal)。
+在时间步 \(t\)，智能体观察状态 \(S_t\)，选择动作 \(A_t\)，环境返回奖励 \(R_{t+1}\) 和下一个状态 \(S_{t+1}\)。
 
-- Learning by Trial and Error（通过试错来学习）
-- delayed reward （延迟奖励）：一个动作不仅可能影响当前奖励，还可能影响未来的状态和奖励
+不断重复这一过程，就产生了经验数据： \[ S_0,A_0,R_1,S_1,A_1,R_2,S_2,\ldots \]
 
-| 监督学习（Supervised Learning） | 无监督学习 Unsupervised Learning | 强化学习（Reinforcement Learning） |
-| ------------------------------- | -------------------------------- | ---------------------------------- |
-| 带正确答案的数据                | 没有标签的数据                   | 与环境交互得到的奖励               |
-| 正确标签或目标值                |                                  | 奖励信号 reward signal             |
-| 学会准确预测                    | 发现隐藏结构                     | 学会做出高回报的**决策**           |
+这样的交互序列称为**轨迹（Trajectory）**。
+
+> 没有告诉机器人每个关节在每一时刻应该旋转多少度，而是制定奖励规则：向前移动获得奖励，摔倒受到惩罚，保持平衡获得奖励。
+>
+> 机器人通过不断尝试，逐渐发现什么样的行为能够带来更好的结果。
+
+强化学习最重要的思想之一：**强化学习不是最大化每一步的即时奖励，而是最大化长期累计奖励的期望。**
+
+- **试错搜索（Trial-and-Error Search）**：智能体需要尝试不同的行为，根据反馈发现哪些行为更好。
+- **延迟奖励（Delayed Reward）**：一个动作不仅可能影响当前奖励，还可能影响未来的状态和奖励
+
+| 维度             | 监督学习 SL      | 无监督学习 UL        | 强化学习 RL        |
+| ---------------- | ---------------- | -------------------- | ------------------ |
+| 学习信号         | 正确标签         | 数据内部结构         | 奖励               |
+| 学习目标         | 预测正确答案     | 发现隐藏结构         | 最大化期望回报     |
+| 数据来源         | 通常为已有数据集 | 无标签数据           | 交互经验或已有经验 |
+| 是否存在延迟反馈 | 通常没有         | 通常没有             | 可以存在           |
+| 探索与利用       | 非核心问题       | 非核心问题           | 核心问题           |
+| LLM 应用         | SFT              | 自监督预训练相关思想 | 在线 PPO、GRPO     |
 
 > 强化学习不是无监督学习的一种，强化学习的目标是最大化奖励，而无监督学习主要是发现数据结构。
 
@@ -43,50 +100,88 @@ Second Edition - MIT Press,  2018
 | 目的是**获得更多信息** | 目的是获得较高奖励                                           |
 | 可能暂时损失奖励       | 可能错过真正更好的动作                                       |
 
+> Temperature、随机采样、熵正则化等机制都与探索行为有关
+
 - Agent 与 Environment 持续交互
 - Actions 会影响未来的 State
 - Agent 必须考虑 Delayed Consequences（延迟后果）：正确决策有时需要 Foresight（预见）或 Planning（规划）
 - 环境存在 Uncertainty（不确定性），Agent 需要持续监测环境，并根据实际情况调整行为
 
+
+
 强化学习的主要组成要素：
 
 - Agent (智能体)
 
+  > 不要求必须是一个物理实体。一个神经网络、一个软件模块，甚至一个分布式系统的调度器，都可以被抽象成 Agent。
+
 - Environment
 
-- Policy（策略）$\pi$ ：决定 Agent 下一步采取什么动作 — 定义了学习智能体在某一时刻的行为方式。是一种从环境状态（State）到动作（Action）的映射关系。
+- **Policy（策略）**$\pi$ ：定义了智能体的行为方式，即在**某种状态下应该采取什么动作**。分为两种：
 
-  - 确定性策略（Deterministic Policy）：$a=\pi(s)$
+  - 确定性策略（Deterministic Policy）：$a=\pi(s)$  给定状态，直接输出一个动作.
 
-  - 随机策略（Stochastic Policy）：为每个动作指定一个选择概率。
+  - 随机策略（Stochastic Policy）：给定状态，输出动作的条件概率分布.
   
-- Reward Signal（奖励信号）：告诉 Agent 眼前什么是好的 — 定义了强化学习问题的目标。环境在每个时间步向 Agent 返回一个数值，叫 Reward（奖励）。Reward Signal 是改变 Policy 的主要依据。
+  > 策略不一定是神经网络，也可以是查找表、数学函数或搜索算法
+  
+- **Reward** Signal（奖励信号）：环境提供的标量反馈，用于定义强化学习任务的目标。
 
-- Value Function（价值函数）：从长期来看什么是好的。 Value：从当前状态出发，未来预计能够累计获得多少奖励。 但Value 比 Reward 更难确定，Reward 通常由环境直接给出，而Value 需要根据长期观察和经验不断估计。
+  > 智能体在时刻 \(t\) 执行动作 \(A_t\)，随后获得奖励 $R_{t+1}$
+  >
+  > - 如果奖励设计不合理，智能体可能学习到不符合设计者预期的行为
+
+- **Value Function**（价值函数）：从长期来看什么是好的。
+
+   Value：从当前状态出发，**未来预计能够累计获得多少奖励**。
+
+  > 奖励表示即时的好坏，而价值表示长期的好坏。
+  >
+  > - 价值不仅依赖于状态，还依赖于策略。
+  > - 价值函数需要根据大量经验进行估计。
 
   > 所有强化学习算法中，最重要的组成部分之一，就是如何高效地估计 value。
   >
   > 但解决强化学习问题并不一定必须估计 Value Function；例如：Genetic Algorithms（遗传算法）、Genetic Programming（遗传编程）、Simulated Annealing（模拟退火）可以直接寻找表现较好的策略，而不必计算每个状态或动作的 Value。 [直接搜索 Policy：测试多个完整策略，保留表现较好的策略，并产生新的策略继续搜索]
   >
 
-- Model of the Environment（环境模型）：一种模拟环境行为的机制，使 Agent 能够推断环境将如何变化。 能够给定当前状态和动作，预测下一状态和奖励。
+- **Model** of the Environment（环境模型）：一种模拟环境行为的机制，使 Agent 能够推断环境将如何变化。 给定当前状态和动作，预测下一状态和奖励。
+
+  > 是否使用环境模型进行决策和学习，可以区分两大类方法：
+  >
+  > 1. **Model-based RL**：预测未来情况，利用模型进行规划（Planning）
+  > 2. **Model-free RL**：不依赖环境预测模型，直接利用采集的经验学习
+  >
+  > > PPO 使用神经网络，仍然属于 Model-free RL；因为 Model-free 中的 Model 特指环境模型
 
 - state（状态）：Agent 当前掌握的环境信息，告诉 Agent 当前情况如何。 state 是策略（Policy）和价值函数（Value Function）的输入，同时也是环境模型（Model）的输入和输出。
 
-| State Value                                                  | Action Value                                                 |
-| ------------------------------------------------------------ | ------------------------------------------------------------ |
-| $v_\pi(s)$                                                   | $q_\pi(s,a)$                                                 |
-| 现在处于状态 s ，如果按照策略 $\pi$ 行动，未来预计总共能获得多少奖励 | 现在处于状态 s ，如果先指定执行动作 $a$，然后按照策略 $\pi$ 行动，未来预计总共能获得多少奖励 |
-
-> 区别在于： 有没有指定当前第一步的动作
-
-| Model-Based RL             | Model-Free RL                      |
-| -------------------------- | ---------------------------------- |
-| 可以预测未来并规划         | 直接从交互经验中学习               |
-| 先模拟可能结果，再决定动作 | 尝试动作，观察奖励，更新策略或价值 |
-| 依赖环境模型进行决策       | 不依赖环境模型进行决策             |
 
 
+| 概念         | 符号           | 本质                                                         |
+| ------------ | -------------- | ------------------------------------------------------------ |
+| Reward       | \(R_{t+1}\)    | 单步奖励                                                     |
+| Return       | \(G_t\)        | 一条轨迹上的累计折扣奖励                                     |
+| State Value  | \(v_\pi(s)\)   | 给定状态后的期望回报 （现在处于状态 s ，如果按照策略 $\pi$ 行动，未来预计总共能获得多少奖励） |
+| Action Value | \(q_\pi(s,a)\) | 给定状态和动作后的期望回报 （现在处于状态 s ，如果先指定执行动作 $a$，然后按照策略 $\pi$ 行动，未来预计总共能获得多少奖励） |
+
+> State 与 Action Value 区别在于： 有没有指定当前第一步的动作
+
+
+
+| RL 概念               | LLM 强化学习中的对应关系            |
+| --------------------- | ----------------------------------- |
+| Agent                 | LLM Actor                           |
+| Environment           | 文本生成与任务反馈机制              |
+| State \(s_t\)         | Prompt + 已生成的 Tokens            |
+| Action \(a_t\)        | 下一个 Token                        |
+| Policy \(\pi_\theta\) | LLM 的 Token 概率分布               |
+| Reward                | Reward Model 或 Verifier 提供的反馈 |
+| Trajectory            | 一次完整生成过程                    |
+| Rollout               | 使用当前或采样策略生成经验          |
+| Value Function        | 对当前文本前缀未来回报的估计        |
+| Policy Optimization   | PPO、GRPO 等算法                    |
+| Episode               | 一次完整的回答生成任务              |
 
 
 
@@ -331,3 +426,434 @@ $$
 - $Q(s,a)$：在情境 $s$ 下选择动作 $a$ 的预期奖励。
 
 策略变成：$\pi(a\mid s)$   。它表示在情境 $s$ 下选择动作 $a$ 的概率。
+
+
+
+## 第三章.**有限马尔可夫决策过程（Finite Markov Decision Processes）**
+
+> **将强化学习问题严格地数学化，以及如何定义一个最优决策**
+
+马尔可夫决策过程（Markov Decision Process, MDP）：用来严格描述这种序列决策问题的数学框架。
+
+> 机器人需要知道自己在哪里、可以向哪里移动、移动后会发生什么、能获得多少奖励，以及什么时候结束任务。这些问题共同构成了强化学习的环境描述。
+
+MDP 表示为五元组：
+$$
+\boxed{\mathcal M=(\mathcal S,\mathcal A,P,R,\gamma)}
+$$
+
+| 符号           | 英文                | 含义         |
+| -------------- | ------------------- | ------------ |
+| \(\mathcal S\) | State Space         | 状态空间     |
+| \(\mathcal A\) | Action Space        | 动作空间     |
+| \(P\)          | Transition Dynamics | 状态转移规律 |
+| \(R\)          | Reward Function     | 奖励机制     |
+| \(\gamma\)     | Discount Factor     | 折扣因子     |
+
+- Finite MDP 中的 Finite，指状态、动作和奖励的**取值集合都是有限**的
+
+
+
+**Markov Property：马尔可夫性质**
+
+如果当前状态已经包含了预测未来所需要的信息，那么就不需要额外知道过去的完整历史。
+
+> **历史中与未来有关的信息已经被当前状态充分表示。**
+
+如果定义历史： $H_t=(S_0,A_0,R_1,\ldots,S_t)$， 那么：
+$$
+\begin{aligned}
+&P(S_{t+1}=s',R_{t+1}=r\mid H_t,A_t=a)\\
+&=P(S_{t+1}=s',R_{t+1}=r\mid S_t=s,A_t=a)
+\end{aligned}
+$$
+
+- 给定当前状态与动作, 不再需要额外的历史信息
+
+如果智能体无法直接观察完整状态，就可能形成 部分可观测马尔可夫决策过程（Partially Observable MDP, POMDP）
+
+> 例如 机器人只有摄像头图像，没有速度信息；单帧图像可能不足以构成 Markov State。因此 DQN 使用连续多帧图像作为输入
+
+
+
+描述环境的动力学（Dynamics）：
+$$
+\boxed{ p(s',r\mid s,a) =P(S_{t+1}=s',R_{t+1}=r\mid S_t=s,A_t=a) }
+$$
+
+- 如果我们只关心下一状态，不关心奖励，就对奖励求和，即边缘化（Marginalization）：
+  $$
+   \boxed{ p(s'\mid s,a)=\sum_r p(s',r\mid s,a) } \tag{3.4} 
+  $$
+  
+
+- 如果我们关心当前动作的期望即时奖励：
+  $$
+  \boxed{ r(s,a)=\sum_{s',r}r\,p(s',r\mid s,a) } \tag{3.5}
+  $$
+
+给定下一状态时的条件期望奖励：
+$$
+ r(s,a,s')= \frac{\sum_r r\,p(s',r\mid s,a)} {p(s'\mid s,a)} 
+$$
+
+- \(p(s',r\mid s,a)\)：环境决定结果的概率。 
+- \(\pi(a\mid s)\)：智能体选择动作的概率。   （RL的优化对象）
+
+
+
+奖励假设（Reward Hypothesis）：智能体的目标可以通过**最大化累计标量奖励的期望**来表达。
+
+> **Cumulative：** 优化的是累计奖励，而非单步奖励
+
+ **Reward 应描述目标，而不是指定实现方法**
+
+> 例如 训练下棋，就直接规定 reward为 胜利 + 1，失败 -1.  而不是规定 吃子会怎样、进攻会怎样。
+>
+> 合理的奖励塑形（Reward Shaping）可以加速学习，但不合理的奖励塑形可能改变原始优化目标.
+
+- 奖励函数是我们定义的优化目标，但它不一定完整代表人类真正想要的目标
+
+
+
+| 类型             | Episodic Task            | Continuing Task            |
+| ---------------- | ------------------------ | -------------------------- |
+| 中文             | 回合式任务               | 持续式任务                 |
+| 是否存在自然终点 | 有                       | 不一定有                   |
+| 示例             | 下棋、迷宫、LLM 单次回答 | 持续机器人控制、服务器调度 |
+| 时间范围         | 有限回合                 | **持续运行**               |
+
+- 一次完整的交互过程称为回合（Episode）：
+
+  $S_0,A_0,R_1,\ldots,S_T$ ，  其中 \(S_T\) 是终止状态（Terminal State）
+
+
+
+对于有限回合任务，可以直接定义累计奖励：
+$$
+G_t=R_{t+1}+R_{t+2}+\cdots+R_T \tag{3.7}
+$$
+
+
+对于持续式任务：
+$$
+G_t=\sum_{k=0}^{\infty}\gamma^kR_{t+k+1}  = R_{t+1}+\gamma R_{t+2} +\gamma^2R_{t+3}+\cdots \\
+
+=R_{t+1}+\gamma G_{t+1}
+$$
+
+- 折扣因子：\[ 0\leq\gamma\leq1 \]
+
+  当 \(\gamma=0\) 时，智能体只关心下一次即时奖励。
+
+  当 \(\gamma\) 接近 1 时，较远的未来奖励也具有较高权重
+
+- 对于持续式任务，若奖励有界且 \(\gamma<1\)，无限折扣回报一定是有限的。
+
+- 反向递归计算累计奖励。
+
+假设任务已经结束，我们可以让终止状态之后的所有状态仍然是终止状态，并且后续奖励永远为 0：
+
+有限回合的回报也可以使用无限求和形式表示：\[ G_t=\sum_{k=0}^{\infty}\gamma^kR_{t+k+1} \]
+
+统一写为：
+$$
+G_t=\sum_{k=t+1}^{T}\gamma^{k-t-1}R_k
+$$
+
+- 其中 \(T\) 可以是有限值或无穷大，具体取决于任务。
+
+
+
+价值函数：
+
+1. 评价一个策略的好坏
+
+   > **Policy：策略** \[ \boxed{\pi(a\mid s)=P(A_t=a\mid S_t=s)} \]
+   >
+   > - 强化学习的学习过程，本质上就是通过经验改善策略
+
+2. 判断某个状态下哪个动作更好
+
+**State-value Function：状态价值函数**：
+$$
+\boxed{ v_\pi(s)=\mathbb E_\pi[G_t\mid S_t=s] }  = \mathbb E_\pi\left[ \sum_{k=0}^{\infty}\gamma^kR_{t+k+1} \mid S_t=s \right]
+$$
+
+- 从状态 \(s\) 出发，之后始终按照策略 \(\pi\) 行动，平均能够获得多少累计折扣奖励.
+- 期望来自两个方面：  (即使状态相同，实际产生的回报也可能不同)
+  - 策略可能是随机的，智能体会选择不同动作。
+  - 环境可能是随机的，相同动作也可能产生不同结果
+- 价值 v 是所有可能回报的期望，不是某一次采样的回报.
+
+\[ G_t\neq v_\pi(S_t) \]  一般情况下，两者并不相等。前者是随机回报，后者是给定状态与策略后的期望
+
+**Action-value Function：动作价值函数**：
+$$
+\boxed{ q_\pi(s,a)= \mathbb E_\pi[G_t\mid S_t=s,A_t=a] }
+$$
+
+- 不仅固定当前状态，还固定第一个动作
+- 从状态 \(s\) 出发，第一步执行动作 \(a\)，之后按照策略 \(\pi\) 行动，预期能获得多少回报
+
+
+$$
+\boxed{ v_\pi(s)=\sum_a\pi(a\mid s)q_\pi(s,a) } = \mathbb E_{a\sim\pi(\cdot\mid s)}[q_\pi(s,a)] 
+$$
+
+
+优势函数（Advantage Function）：
+$$
+\boxed{ A_\pi(s,a)=q_\pi(s,a)-v_\pi(s) }
+$$
+
+- 表示某个动作相比当前策略的平均表现好多少
+
+
+
+**Bellman Expectation Equation：贝尔曼期望方程**
+
+状态价值函数的贝尔曼期望方程（Bellman Expectation Equation）：
+$$
+\boxed{
+\begin{aligned}
+v_\pi(s)=
+\sum_a\pi(a\mid s)
+\sum_{s',r}p(s',r\mid s,a)
+[r+\gamma v_\pi(s')]
+\end{aligned}
+}
+\tag{3.14}
+$$
+\(\pi(a|s)\)
+
+**策略**
+
+智能体选择动作 a 的概率
+
+\(p(s',r|s,a)\)
+
+**环境动力学**
+
+环境产生下一状态与奖励的概率
+
+\(r\)
+
+**即时奖励**
+
+当前动作带来的直接反馈
+
+\(\gamma v_\pi(s')\)
+
+**未来价值**
+
+从下一状态开始的折扣期望回报
+
+> 推导过程：
+> $$
+> v_\pi(s)=\mathbb E_\pi[G_t\mid S_t=s]
+> =
+> \mathbb E_\pi[
+> R_{t+1}+\gamma G_{t+1}\mid S_t=s]
+> \\
+> 
+> 
+> =\sum_a\pi(a\mid s)
+> \mathbb E_\pi[
+> R_{t+1}+\gamma G_{t+1}
+> \mid S_t=s,A_t=a]
+> \\
+> 
+> \begin{aligned}
+> =&\sum_a\pi(a\mid s)
+> \sum_{s',r}p(s',r\mid s,a)
+> \cdot\mathbb E_\pi[
+> r+\gamma G_{t+1}
+> \mid s,a,s',r]
+> \end{aligned}
+> \\
+> 
+> \begin{aligned}
+> =&\sum_a\pi(a\mid s)
+> \sum_{s',r}p(s',r\mid s,a)
+> \cdot[r+\gamma\mathbb E_\pi[
+> G_{t+1}\mid s,a,s',r]]
+> \end{aligned}
+> \\
+> 
+> \begin{aligned}
+> \mathbb E_\pi[G_{t+1}\mid s,a,s',r]
+> &=\mathbb E_\pi[G_{t+1}\mid S_{t+1}=s']
+> =v_\pi(s')
+> \end{aligned}
+> 
+> 
+> $$
+> 
+
+Bellman 方程本质上是一个递归一致性条件（Recursive Consistency Condition）。
+
+如果某个价值函数是真实的 \(v_\pi\)，那么它必须满足这个方程。
+
+但 Bellman 方程本身不是具体的学习算法。如何求解它，才是后面 DP、TD 等算法需要解决的问题。
+
+
+
+**如何定义策略的好坏？**
+
+策略之间的偏序关系：
+
+\[ \pi\geq\pi' \iff v_\pi(s)\geq v_{\pi'}(s),\quad\forall s\in\mathcal S \]
+
+如果策略 \(\pi\) 在所有状态下都不比策略 \(\pi'\) 差，就认为 \(\pi\) 至少和 \(\pi'\) 一样好
+
+- 对于有限折扣 MDP，存在至少一个最优策略 \(\pi_*\)。
+
+最优状态价值函数（Optimal State-value Function）：
+$$
+\boxed{v_*(s)=\max_\pi v_\pi(s)}
+$$
+最优动作价值函数（Optimal Action-value Function）：
+$$
+\boxed{q_*(s,a)=\max_\pi q_\pi(s,a)}
+$$
+
+- \[ q_*(s,a) \]  并不表示第一步必须选择最优动作，而是第一步固定执行 \(a\)，之后按照最优策略行动所能获得的期望回报。
+
+**最优 V 与最优 Q 的关系**:
+$$
+\boxed{v_*(s)=\max_a q_*(s,a)}
+$$
+
+| 普通价值函数      | 最优价值函数     |
+| ----------------- | ---------------- |
+| 按照给定策略行动  | 按照最优策略行动 |
+| 对动作求加权平均  | 对动作取最大值   |
+| Expectation       | Maximization     |
+| Policy Evaluation | Optimal Control  |
+
+
+
+ **Bellman Optimality Equation：贝尔曼最优方程**
+
+V 函数的 Bellman 最优方程：
+$$
+\boxed{
+v_*(s)=\max_a\sum_{s',r}
+p(s',r\mid s,a)[r+\gamma v_*(s')]
+}
+$$
+Q函数：
+$$
+\boxed{
+\begin{aligned}
+q_*(s,a)=\sum_{s',r}p(s',r\mid s,a)
+[r+\gamma\max_{a'}q_*(s',a')]
+\end{aligned}
+}
+$$
+
+
+**已知 V* 或 Q*，如何获得最优策略**
+
+已经知道 \(q_*(s,a)\)，直接贪心选择：
+
+\[ \boxed{ \pi_*(s)\in\arg\max_a q_*(s,a) } \]
+
+如果有多个动作并列最优，选择其中任何一个都可以。
+
+如果只知道 \(v_*(s)\)，则通常需要环境模型进行一步前瞻：
+
+\[ \pi_*(s)\in\arg\max_a \sum_{s',r}p(s',r\mid s,a) [r+\gamma v_*(s')] \]
+
+因此：
+
+| 已知信息     | 如何选择最优动作             |
+| ------------ | ---------------------------- |
+| \(v_*(s)\)   | 通常需要环境模型进行一步前瞻 |
+| \(q_*(s,a)\) | 直接对动作价值取 argmax      |
+
+
+
+Bellman 方程（贝尔曼方程）最核心的作用，就是**把一个复杂的长期决策问题，拆解成一个个简单的短期决策问题。**
+
+\[ \boxed{\text{当前价值}=\text{即时奖励}+\text{未来价值}} \]
+
+- 不需要每次都从头预测整个未来，而是可以利用下一状态的价值，判断当前状态和动作的价值
+- **Bellman 方程为智能体提供了评价长期收益的数学依据**
+- Bellman 方程不是一个学习算法，而是价值函数应该满足的数学关系。
+  - 方程定义了正确答案应该满足什么条件，而求解方程的方法可以有很多种.
+  - 不同算法使用不同的方法估计和逼近这些价值函数。
+
+> 反向递归（Recursion）的思想：
+>
+> 起点A的价值, 传统思维是计算完整路径上的所有奖励: V(A) = −1 − 1 + 99 = 97
+>
+> 但假设你已经知道 B 的价值是 98，那么根本不需要重新计算 B 之后的所有路径：
+>
+> V(D) = 0  （ $V(s)$ 算的是“未来还能拿多少分”，而终点后一局游戏（Episode）已经彻底结束，不会再有任何未来的时间步）
+>
+> V(C) = 99 + V(D) = 99
+>
+> V(B) = −1 + V(C) = 98 
+>
+> V(A) = −1 + V(B) = 97 
+
+假设一个机器人距离终点有 1000 步。
+
+如果没有利用递归关系，每次评价一个位置，都可能需要重新计算大量未来路径。
+
+而利用 Bellman 方程，只需要知道：
+
+- 当前执行动作能够获得多少奖励。
+- 执行动作后到达什么状态。
+- 下一状态的价值是多少。
+
+就可以更新当前状态的价值估计。
+
+当然，最开始我们也不知道下一状态的价值是多少：
+
+**先初始化价值，再通过不断迭代，让奖励信息逐渐反向传播（从终点往回）。**
+
+
+
+- Bellman Expectation Equation（贝尔曼期望方程）：按照现在的策略行动，我未来能获得多少收益？
+
+  > 假设你有 60% 的概率选择 A（$Q(s,A)=28$），40% 的概率选择 B （$Q(s,B)=85$）。
+  >
+  > 那么当前策略的价值就是：
+  >
+  > \[ v_\pi(s)=0.6\times28+0.4\times85=50.8 \]
+  >
+  > 它的作用是评价策略（Policy Evaluation）
+
+- Bellman Optimality Equation（贝尔曼最优方程）：如果我以后始终做出最优决策，能够获得多少收益？
+
+  > 如果前面计算出的 28 和 85 已经是最优动作价值，那么：
+  >
+  > \[ v_*(s)=\max(28,85)=85 \]
+  >
+  > 它的作用是刻画最优价值，为寻找最优策略提供依据
+
+| 对比       | Bellman 期望方程  | Bellman 最优方程                 |
+| ---------- | ----------------- | -------------------------------- |
+| 目的       | 评价策略          | 寻找最优价值                     |
+| 关心的问题 | 当前策略有多好？  | 最好的策略能有多好？             |
+| 动作处理   | 加权平均          | 取最大值                         |
+| 后续应用   | TD、SARSA、Critic | Value Iteration、Q-Learning、DQN |
+
+
+
+
+
+
+
+## PPO
+
+
+
+
+
+## GRPO
+
+GRPO（Group Relative Policy Optimization，组相对策略优化）**不需要像传统 PPO 那样额外训练一个庞大的 Critic（价值模型），而是针对同一个问题让模型采样生成一组回答（例如 `num_generations=8`），通过你定义的**奖励函数（Reward Functions）给每个回答打分，再计算组内相对优势（组内均值与标准差归一化）来直接更新策略模型，从而大幅节省显存并激发出模型的长链思维（CoT）推理能力。
