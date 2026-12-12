@@ -19,6 +19,67 @@ comments: false
 
 
 
+## 项目选择
+
+- 一个业务项目 + 一个 底层/runtime 项目
+
+如 Go/Java后端：
+
+- 业务项目 （CRUD + 分布式 + 中间件）
+- Go 云原生 k8s 调度、虚拟化
+
+Agent：
+
+- 生产级 Agent应用项目：选择一个真实业务场景，做出完整闭环，并挑选两三个有深度的工程问题进行优化。
+
+```mermaid
+flowchart TD
+    A["用户请求"] --> B["FastAPI / SSE"]
+    B --> C["混合意图识别"]
+
+    C --> D["RAG Agent"]
+    C --> E["业务 Tool Agent"]
+    C --> F["复杂任务 Workflow"]
+
+    D --> G["Hybrid Search / Rerank"]
+    E --> H["MCP / Internal Tools"]
+    F --> I["Planning / Task Execution"]
+
+    G --> J["结果生成"]
+    H --> J
+    I --> J
+
+    K["Context / Memory"] <--> D
+    K <--> E
+    K <--> F
+
+    L["Checkpoint / HITL"] <--> F
+    M["Tracing / Evaluation"] -.-> C
+    M -.-> J
+```
+
+- 轻量级 Agent Runtime（理解 底层运行机制），包括 Agent Loop、工具注册与执行、消息管理、终止条件和异常处理
+- Harness
+
+AI infra：
+
+- 推理侧 Model gateway；推理优化
+- 手写 mini 推理引擎 / 推理引擎开发优化
+
+- (可选) 算子开发：优化算子
+
+- (可选) 并行计算技术 - 优化 科学计算应用
+
+- AI 编译器
+
+  
+
+
+
+
+
+
+
 ## 操作系统
 
 > 四个问题：如何管理 CPU、内存、存储设备以及多个程序之间的资源竞争

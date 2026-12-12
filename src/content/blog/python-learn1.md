@@ -17,6 +17,206 @@ comments: false
 
 
 
+## f-string（格式化字符串）
+
+**f-string（Formatted String Literal，格式化字符串字面量）** 是 Python 中一种将变量、表达式直接嵌入字符串的语法，从 Python 3.6 开始引入。
+
+它的核心作用是让字符串的拼接和格式化更加简单、直观。
+
+使用 `{}` 包裹需要嵌入的变量或表达式:
+
+```py
+name = "Alice"
+age = 25
+
+message = f"My name is {name}, I am {age} years old."
+print(message)
+
+a = 10
+b = 20
+
+print(f"结果：{a + b}")
+
+name = "alice"
+
+print(f"Hello, {name.upper()}")
+# Hello, ALICE
+
+print(f"长度：{len(name)}")
+
+age = 20
+
+print(f"状态：{'成年' if age >= 18 else '未成年'}")
+```
+
+- 花括号中可以使用表达式，但不能直接放入 `for` 循环语句、`while` 语句、普通赋值语句等
+
+- 输出普通的花括号，需要使用双花括号 `{{` 和 `}}`:
+
+  ```py
+  name = "Alice"
+  
+  print(f"{{name}}")
+  # {name}
+  
+  print(f"{{{name}}}")
+  # {Alice}
+  ```
+
+  
+
+**格式化控制（Format Specifier）**:
+
+```
+f"{expression !conversion :spec}" 
+```
+
+```py
+pi = 3.1415926535
+
+print(f"{pi:.2f}")
+# 3.14
+
+print(f"{pi:.4f}")
+# 3.1416
+
+
+```
+
+`.2f` 的含义：
+
+- `:` 开始格式说明。
+- `.2` 保留两位小数。
+- `f` 使用定点小数格式。
+
+**常见数字格式**
+
+| 写法         | 原始值  | 输出        | 含义         |
+| ------------ | ------- | ----------- | ------------ |
+| `f"{x:.2f}"` | 3.14159 | `3.14`      | 保留两位小数 |
+| `f"{x:.1%}"` | 0.856   | `85.6%`     | 百分比       |
+| `f"{x:,}"`   | 1000000 | `1,000,000` | 千位分隔符   |
+| `f"{x:05d}"` | 42      | `00042`     | 补零         |
+| `f"{x:+d}"`  | 42      | `+42`       | 显示正负号   |
+| `f"{x:b}"`   | 10      | `1010`      | 二进制       |
+| `f"{x:x}"`   | 255     | `ff`        | 十六进制     |
+| `f"{x:.2e}"` | 12345   | `1.23e+04`  | 科学计数法   |
+
+```py
+name = "Python"
+
+print(f"|{name:<12}|")  # 左对齐
+print(f"|{name:>12}|")  # 右对齐
+print(f"|{name:^12}|")  # 居中对齐
+print(f"|{name:*^12}|") # 使用 * 填充
+```
+
+| 转换方式 | 等价操作  | 作用                 |
+| -------- | --------- | -------------------- |
+| `!s`     | `str()`   | 面向用户的字符串表示 |
+| `!r`     | `repr()`  | 面向开发者的对象表示 |
+| `!a`     | `ascii()` | 将非 ASCII 字符转义  |
+
+```py
+name = "Alice"
+
+print(f"{name}")
+# Alice
+
+print(f"{name!s}")
+# Alice
+
+print(f"{name!r}")
+# 'Alice'
+```
+
+**调试语法** `=`:
+
+```py
+x = 10
+y = 20
+
+print(f"{x=}")
+print(f"{y=}")
+print(f"{x + y=}")
+'''
+x=10
+y=20
+x + y=30
+'''
+```
+
+**底层原理**:
+
+使用了 Python 的**格式化协议（Formatting Protocol）**
+
+对 `x` 的格式化操作相当于：
+
+```
+result = format(x, ".2f")
+```
+
+而 `format()` 会通过对象类型的 `__format__()` 特殊方法完成格式化。
+
+可以通过自定义 `__format__()` 方法，让自己的类支持特定的 f-string 格式:
+
+```py
+class Person:
+    def __init__(self, name, age):
+        self.name = name
+        self.age = age
+
+    def __format__(self, spec):
+        if spec == "name":
+            return self.name
+        elif spec == "age":
+            return str(self.age)
+        return f"{self.name} ({self.age})"
+
+
+person = Person("Alice", 25)
+
+print(f"{person}")
+# Alice (25)
+
+print(f"{person:name}")
+# Alice
+
+print(f"{person:age}")
+# 25
+```
+
+
+
+
+
+
+
+
+
+
+
+```py
+name = "Alice"
+age = 25
+
+# 方式一：字符串拼接
+"Name: " + name + ", Age: " + str(age)
+
+# 方式二：% 格式化
+"Name: %s, Age: %d" % (name, age)
+
+# 方式三：str.format()
+"Name: {}, Age: {}".format(name, age)
+
+# 方式四：f-string
+f"Name: {name}, Age: {age}"
+```
+
+
+
+
+
 
 
 ## 函数

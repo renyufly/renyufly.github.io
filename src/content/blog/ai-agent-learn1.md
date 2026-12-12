@@ -7,19 +7,830 @@ language: zh-CN
 tags:
   - LLM
   - AI agent
+  - RAG
 categories:
   - LLM
   - AI agent
+  - RAG
 comments: false
 ---
 
 # AI Agent 学习
 
+区分 Agent 应用层、平台层和基础设施层：
+
+- **业务产品层**：智能客服 · AI 搜索 · Coding Agent · 企业办公助手
+
+- **Agent 应用开发层**：业务 Workflow · RAG · Prompt · Multi-Agent · 业务工具
+
+  > - 开发售后退款 Agent。
+  > - 接入订单、物流、支付等内部业务 API。
+  > - 优化 RAG 检索效果。
+  > - 设计意图识别和任务路由。
+  > - 优化 Prompt、Context 和工具描述。
+  > - 分析线上 Agent 失败案例。
+  > - 建设业务评估集并进行回归测试。
+
+- **Agent Platform / Harness 层**：Context · Memory · Skills · Tool Registry · Evaluation
+
+  > 负责为不同业务团队提供通用 Agent 开发能力。将这些重复能力抽象成公共服务。
+  >
+  > | 模块                | 实际开发工作                           |
+  > | ------------------- | -------------------------------------- |
+  > | Model Gateway       | 统一模型接口、模型路由、限流、Fallback |
+  > | Tool Platform       | 工具注册、发现、鉴权、版本管理         |
+  > | Memory Service      | 长期记忆存储、检索、更新与隔离         |
+  > | Context Manager     | 上下文组装、裁剪、压缩、Token 预算     |
+  > | Skills Platform     | Skill 注册、动态加载、权限控制         |
+  > | Evaluation Platform | 评估数据集、自动评估、版本对比         |
+  > | Observability       | Trace、Span、调用轨迹、成本统计        |
+
+- **Agent Runtime 层**：Agent Loop · Scheduler · State · Checkpoint · Sandbox
+
+  > 业务开发者只需要配置 Agent，而你的团队负责实现背后的 `runtime.run()`。
+  >
+  > - **开发统一模型调用层（Model Gateway）**：设计统一的模型接口；增加模型路由、请求限流、指数退避、Fallback、Token 统计、Prompt Caching 和统一错误码
+  >
+  >   > 就是传统后端中的适配器模式、策略模式、API Gateway 和服务治理
+  >
+  > - **开发 Tool Registry 与 Tool Executor**：
+  >
+  > - Agent 平台接入了上千个工具，包括内部 HTTP API、RPC 服务、MCP Server、数据库查询和代码执行环境。你需要实现统一的工具注册和执行机制。
+  >
+  >   | 工程问题                 | 解决方案                              |
+  >   | ------------------------ | ------------------------------------- |
+  >   | 模型生成了不存在的工具名 | Registry 白名单                       |
+  >   | 工具参数不合法           | JSON Schema / Pydantic 校验           |
+  >   | 工具调用超时             | Timeout                               |
+  >   | 工具并发量过大           | Semaphore / 限流                      |
+  >   | 工具执行失败             | 分类错误处理、有限重试                |
+  >   | 用户无权执行工具         | RBAC / ABAC                           |
+  >   | 工具有业务副作用         | 幂等键、审批、业务状态校验            |
+  >   | 工具输出包含恶意指令     | 不可信数据隔离、Prompt Injection 防护 |
+  >   | 工具数量过多             | 动态工具发现与按需加载                |
+  >
+  > - **开发 Checkpoint 与 Durable Execution**：如果工具已经执行成功，而 Checkpoint 还没有保存，服务器就宕机了怎么办。
+  >
+  >   > 涉及传统分布式系统中的：
+  >   >
+  >   > - At-least-once Execution（至少一次执行）。
+  >   > - Idempotency（幂等性）。
+  >   > - Transactional Outbox。
+  >   > - Saga 与补偿事务。
+  >   > - 任务重试与状态一致性。
+  >
+  > - **开发 Context Manager**：实现一个上下文管理器。假设一个 Agent 执行了 50 轮工具调用，每次搜索工具返回大量网页内容，不能每轮都把完整历史传给模型。
+  >
+  >   考虑哪些信息应该保留、哪些应该摘要、哪些应该外部存储、什么时候重新检索，以及如何保证压缩后不会丢失关键任务约束。
+
+- **AI 与分布式基础设施层**：Model Gateway · 推理服务 · 数据库 · 消息队列 · K8s
+
+
+
+企业级 Agent 框架的代码组织和设计思想：
+
+| 项目                                                         | 背景                         | 重点学习内容                       |
+| ------------------------------------------------------------ | ---------------------------- | ---------------------------------- |
+| [Eino](https://github.com/cloudwego/eino?utm_source=chatgpt.com) | CloudWeGo 生态，字节跳动开源 | Go Agent 框架、组件抽象、图编排    |
+| [AgentScope](https://github.com/agentscope-ai/agentscope?utm_source=chatgpt.com) | 阿里相关开源 Agent 项目      | Agent Runtime、消息、工具、记忆    |
+| [Spring AI Alibaba](https://github.com/alibaba/spring-ai-alibaba?utm_source=chatgpt.com) | 阿里相关 Java AI 应用生态    | Java Agent、企业应用集成、Graph    |
+| [OpenAI Agents SDK](https://github.com/openai/openai-agents-python?utm_source=chatgpt.com) | OpenAI 开源                  | Runner、Tool、Handoff、Guardrails  |
+| [Google ADK](https://github.com/google/adk-python?utm_source=chatgpt.com) | Google 开源                  | Runner、Session、Event、Agent 抽象 |
+| [LangGraph](https://github.com/langchain-ai/langgraph?utm_source=chatgpt.com) | LangChain 开源               | Graph、Checkpoint、状态与调度      |
+| [Temporal](https://github.com/temporalio/temporal?utm_source=chatgpt.com) | 持久化工作流基础设施         | Durable Execution、任务恢复        |
+
+
+
+
+
+## RAG
+
+RAG 的全称是 Retrieval-Augmented Generation，即检索增强生成。
+
+
+
+
+
+### TF-IDF
+
+
+
+
+
+## **意图识别（Intent Recognition）**
+
+意图识别是指根据用户输入、对话历史以及当前业务状态，判断用户真正想完成什么任务，并将其转换为系统能够理解和处理的意图类别或结构化任务。
+
+在 AI Agent 应用中，意图识别通常是连接**自然语言输入与后端业务执行逻辑**的桥梁。
+
+- 一种**基于自然语言的动态请求路由（Semantic Routing）**
+
+| 用户输入           | 意图（Intent）  | 后续处理         |
+| ------------------ | --------------- | ---------------- |
+| 我的快递到哪了？   | query_logistics | 调用物流查询工具 |
+| 帮我取消昨天的订单 | cancel_order    | 进入订单取消流程 |
+| 这件衣服能退吗？   | consult_refund  | RAG 检索退货政策 |
+
+```
+传统后端
+HTTP Request: GET /orders/123
+API Router - 确定性路由
+Order Service
+
+AI 应用
+User Query:帮我查一下订单
+Intent Router-语义理解与路由
+Order Agent / Tool
+```
+
+- 传统 API 路由通常是确定性的，而基于模型的意图识别具有不确定性，需要额外设计校验、兜底和评估机制。
+
+一个完整的任务理解过程通常包含以下几个部分：
+
+| 概念                                | 作用                     | 示例         |
+| ----------------------------------- | ------------------------ | ------------ |
+| Intent（意图识别）                  | 判断用户想做什么         | 查询天气     |
+| Entity（实体识别）                  | 提取涉及的对象           | 北京         |
+| Slot Filling（槽位填充）            | 提取业务所需参数         | city=北京    |
+| Context Understanding（上下文理解） | 理解指代、省略和历史信息 | 那明天呢？   |
+| Task Routing（任务路由）            | 决定由谁处理任务         | Weather Tool |
+
+- 意图识别、实体提取、槽位填充是不同的任务。但在现代 LLM 应用中，经常通过一次模型调用同时完成。
+
+**意图识别的五种实现方式**
+
+| 实现方式         | 核心原理                   | 优点                   | 缺点                   |
+| ---------------- | -------------------------- | ---------------------- | ---------------------- |
+| Rule-based       | 关键词、正则、规则匹配     | 快、成本低、可控       | 泛化能力差             |
+| 传统分类模型     | BERT、FastText 等          | 延迟低、适合固定业务   | 需要标注训练数据       |
+| Embedding        | 向量语义相似度             | 无需训练分类器、易扩展 | 相近意图容易混淆       |
+| LLM + Prompt     | 利用大模型语义理解能力分类 | 泛化强、开发快         | 成本、延迟、不确定性   |
+| Function Calling | 模型直接选择工具及参数     | 与 Agent 天然结合      | 依赖工具定义与模型能力 |
+
+**基于规则（Rule-based）**:
+
+最简单的实现方式，通过关键词、正则表达式或者业务规则判断用户意图
+
+```py
+def recognize_intent(query: str) -> str:
+    if "退款" in query or "退钱" in query:
+        return "refund"
+
+    if "快递" in query or "物流" in query:
+        return "query_logistics"
+
+    if "天气" in query:
+        return "query_weather"
+
+    return "unknown"
+```
+
+- 缺点：规则无法很好地处理语义、否定、隐含意图和多意图。
+- 在生产环境中，明确指令、固定命令、业务状态判断等场景依然适合使用规则，可以减少不必要的模型调用
+
+**基于传统 NLP 分类模型**
+
+本质上是一个**文本分类（Text Classification）任务**。例如使用 BERT 进行意图分类。
+
+训练时准备大量带标签的数据：
+
+```
+我的快递到了吗       → query_logistics
+包裹什么时候送到     → query_logistics
+我想退货             → refund
+```
+
+通过监督学习，模型学习文本语义特征与意图类别之间的映射关系。
+
+对于单标签多分类任务，通常使用 Softmax 和交叉熵损失函数；对于多标签分类任务，则可以使用 Sigmoid 和二元交叉熵损失。
+
+- **适用场景：** 意图类别相对固定、拥有足够标注数据、请求量大、对延迟和成本敏感的业务，例如大型智能客服系统。
+
+**基于 Embedding 的语义匹配**
+
+ Semantic Router（语义路由器）的一种实现方式。
+
+核心思想是：**语义相似的文本，在向量空间中的距离通常比较接近。**
+
+首先，为每个意图准备一些代表性的描述或示例语句：
+
+```py
+intent_examples = {
+    "refund": [
+        "我想退款",
+        "帮我申请退货",
+        "把钱退给我"
+    ],
+    "query_logistics": [
+        "我的快递到哪里了",
+        "帮我查一下物流",
+        "包裹什么时候送到"
+    ],
+    "general_chat": [
+        "你好",
+        "介绍一下你自己"
+    ]
+}
+```
+
+提前通过 Embedding 模型将这些示例转换为向量。当用户输入新的 Query 时，将 Query 也转换为向量，计算它与各个意图示例之间的相似度。
+
+常用的相似度计算方式是余弦相似度（Cosine Similarity）
+
+```python
+query_vector = embedding_model.encode(query)
+
+scores = {
+    intent: max(
+        cosine_similarity(query_vector, vector)
+        for vector in vectors
+    )
+    for intent, vectors in intent_vectors.items()
+}
+
+best_intent = max(scores, key=scores.get)
+
+if scores[best_intent] < threshold:
+    return "unknown"
+
+return best_intent
+```
+
+- **它和 RAG 的检索原理基本一致。** 只不过 RAG 检索的是知识文档，而 Semantic Router 检索的是意图类别对应的语义示例。
+
+- 缺点：语义相近不代表意图一致。
+
+  例如：
+
+  - 我想申请退款。
+  - 我想查询退款进度。
+  - 我想取消退款申请。
+  - 我想了解退款政策。
+
+  这四句话的向量可能非常接近，但对应的业务行为完全不同
+
+**基于 LLM + Prompt + Structured Output** ⭐
+
+不需要自己训练分类模型，而是利用大模型已经具备的语言理解和上下文理解能力完成分类。
+
+**第一步：定义意图类别**
+
+不是简单地把类别名称告诉模型，而是明确每个类别的语义边界。
+
+```py
+query_logistics:
+    用户想查询订单物流状态、配送进度。
+
+consult_refund:
+    用户想了解退款条件、退款政策，
+    但没有明确要求执行退款。
+
+apply_refund:
+    用户明确要求发起退款操作。
+
+general_chat:
+    用户进行闲聊或一般性问答。
+
+unknown:
+    用户意图不明确，或者超出系统支持范围。
+```
+
+**第二步：设计 Prompt**
+
+通常采用 Zero-shot 或 Few-shot 分类。
+
+```
+你是一个电商客服意图分类器。
+
+根据用户当前输入、历史对话和业务状态，
+判断用户的真实意图。
+
+规则：
+1. 只能从预定义意图中选择。
+2. 区分咨询业务与执行业务。
+3. 不要将否定表达识别为执行请求。
+4. 无法判断时返回 unknown。
+5. 不要编造缺失的业务参数。
+
+示例：
+"退款需要什么条件" → consult_refund
+"帮我申请退款" → apply_refund
+"我的快递到哪了" → query_logistics
+"我想处理一下" → unknown
+```
+
+- Few-shot 示例尤其适合解决类别边界模糊的问题。
+
+**第三步：通过 Structured Output 约束输出**
+
+不要让模型自由生成文本，然后再用字符串匹配提取意图。
+
+应该定义 JSON Schema 或 Pydantic Model，限制模型输出的结构和类别范围。OpenAI 的 Responses API 提供了基于 Schema 的结构化输出能力。
+
+工程思想：**让 LLM 负责语义理解，让确定性的后端代码负责业务执行。**
+
+- Structured Output 只能保证输出符合预定义结构，不能保证意图判断正确，也不能保证业务参数真实有效。因此，后端仍然需要进行参数校验、鉴权、订单归属检查和业务状态校验。
+
+```py
+import os
+from typing import Literal
+
+from openai import OpenAI
+from pydantic import BaseModel
+
+client = OpenAI()
+
+
+class IntentResult(BaseModel):
+    intent: Literal[
+        "query_logistics",
+        "consult_refund",
+        "apply_refund",
+        "general_chat",
+        "unknown"
+    ]
+    order_id: str | None
+    need_clarification: bool
+    clarification_question: str | None
+
+
+SYSTEM_PROMPT = """
+你是电商客服意图分类器。
+
+意图定义：
+- query_logistics：查询物流状态
+- consult_refund：咨询退款政策
+- apply_refund：明确要求发起退款
+- general_chat：闲聊或一般问答
+- unknown：意图不明确或超出支持范围
+
+规则：
+1. 区分业务咨询与实际执行。
+2. 结合对话上下文理解用户意图。
+3. 不得编造订单号。
+4. 查询物流和申请退款需要订单号，
+   缺少时设置 need_clarification 为 true。
+5. 意图不明确时返回 unknown 并提出澄清问题。
+"""
+
+
+def recognize_intent(
+    query: str,
+    history: list[dict] | None = None
+) -> IntentResult:
+
+    response = client.responses.parse(
+        model=os.environ["LLM_MODEL"],
+        instructions=SYSTEM_PROMPT,
+        input=[
+            *(history or []),
+            {"role": "user", "content": query}
+        ],
+        text_format=IntentResult
+    )
+
+    result = response.output_parsed
+
+    if result is None:
+        raise ValueError("意图识别失败")
+
+    return result
+=====================
+result = recognize_intent("帮我申请退款")
+print(result.model_dump())
+'''
+{
+  "intent": "apply_refund",
+  "order_id": null,
+  "need_clarification": true,
+  "clarification_question": "请提供需要退款的订单号。"
+}
+'''
+# 后端根据识别结果进行路由
+def route(result: IntentResult):
+    if result.need_clarification:
+        return result.clarification_question
+
+    match result.intent:
+        case "query_logistics":
+            return query_logistics(result.order_id)
+
+        case "consult_refund":
+            return rag_search("退款政策")
+
+        case "apply_refund":
+            return refund_workflow(result.order_id)
+
+        case "general_chat":
+            return chat()
+
+        case _:
+            return "请进一步描述您的需求。"
+```
+
+**基于 Function Calling 实现隐式意图识别**:
+
+在 Agent 系统中，不一定需要单独设置一个意图识别模块。
+
+- **Function Calling 可以看作将意图理解、参数提取与工具选择融合在一起的机制**，但它并不等同于意图识别。
+
+直接向 LLM 注册工具；在用户输入后，LLM 直接进行 判断并生成 tool calling 参数，然后调用工具。
+
+| 对比维度     | 显式意图识别                 | Function Calling           |
+| ------------ | ---------------------------- | -------------------------- |
+| 输出         | 意图标签、业务参数           | 工具名称、调用参数         |
+| 路由控制权   | 主要在后端                   | 模型选择，后端约束         |
+| 可观测性     | 方便单独统计意图             | 主要通过工具调用轨迹       |
+| 灵活性       | 相对固定                     | 更灵活                     |
+| 适用场景     | 客服、业务工作流、Agent 分发 | **通用 Agent**、多工具调用 |
+| 额外模型调用 | 可能需要独立分类调用         | 可省去独立分类调用         |
+
+实际项目中，可以采用**分层混合意图识别（Hybrid Intent Routing）**方案，而不是所有请求都交给大模型。
+
+设计思想是 **Cascade（级联）**：优先使用成本低、延迟低的方法处理简单请求，将复杂请求交给能力更强的模型。
+
+- 多层路由也会引入额外复杂度和串行延迟。对于请求量不大的 MVP，直接采用 LLM + Structured Output 通常更加合理
+
+```mermaid
+flowchart TD
+    A["用户输入 + 对话状态"] --> B["规则匹配 / 固定命令"]
+
+    B -->|命中| E
+    B -->|未命中| C["Embedding 语义路由"]
+
+    C -->|高相似度且无明显歧义| E
+    C -->|低相似度 / 意图歧义| D["LLM 意图分类"]
+
+    D --> E["结构化结果与业务校验"]
+
+    E --> F{"是否满足执行条件？"}
+
+    F -->|否| G["意图澄清 / 槽位补全 / 转人工"]
+    F -->|是| H["业务路由分发"]
+
+    H --> I["RAG 知识库问答"]
+    H --> J["Workflow 业务工作流"]
+    H --> K["Agent / Tool Calling"]
+    H --> L["LLM 直接回复"]
+
+    G -.->|用户补充信息| A
+
+    subgraph Infrastructure["横向基础设施"]
+        M["Tracing 链路追踪"]
+        N["Evaluation 评估体系"]
+        O["日志监控"]
+        P["成本与延迟统计"]
+        Q["权限与安全控制"]
+    end
+
+    classDef router fill:#e8f0fe,stroke:#4285f4,color:#1e40af
+    classDef execution fill:#e6f4ea,stroke:#34a853,color:#166534
+    classDef fallback fill:#fff4e5,stroke:#f59e0b,color:#92400e
+
+    class B,C,D,E,H router
+    class I,J,K,L execution
+    class G fallback
+```
+
+**处理置信度和意图不明确**：
+
+假设 Embedding 路由返回的两个相似度很近：
+
+```
+if top1_score < threshold:
+    return "unknown"
+
+if top1_score - top2_score < margin:
+    return llm_classify(query)
+
+return top1_intent
+```
+
+- **LLM 自己生成的 confidence=0.95 并不代表它真的有 95% 的正确率。**
+
+  模型自报置信度、Embedding 相似度、分类模型的 Softmax 概率是不同的概念。即使是 Softmax 概率，也可能需要通过校准（Calibration）才能更可靠地反映真实正确率
+
+**处理多轮对话**：
+
+需要结合 Session State（会话状态）：
+
+```py
+state = {
+    "current_intent": "apply_refund",
+    "current_step": "awaiting_order_id",
+    "slots": {
+        "order_id": None
+    }
+}
+```
+
+实际输入给模型的内容应当包括当前 Query、相关历史对话、当前业务状态和已经收集的槽位信息。
+
+如果用户正在填写某个参数，后端可以优先进行参数解析，不必每轮都重新执行完整的意图分类。
+
+但也不能锁死当前意图。例如用户突然说“算了，不退了，帮我查一下快递”，系统需要**支持意图切换（Intent Switching）**。
+
+**处理多意图**：
+
+> 帮我查一下物流，再告诉我这件商品能不能退款。
+
+这实际上包含两个意图。
+
+单标签分类已经不能满足需求，可以改为多标签输出：
+
+```
+{
+  "intents": [
+    {
+      "intent": "query_logistics",
+      "order_id": "12345"
+    },
+    {
+      "intent": "consult_refund",
+      "order_id": "12345"
+    }
+  ]
+}
+```
+
+- 如果两个任务相互独立，可以并行执行；如果存在依赖关系，则需要顺序执行
+- **意图识别解决的是用户想做什么，Planning 解决的是如何完成用户的目标。**
+
+**评估和优化意图识别**：
+
+不能依靠人工随便测试几句话就判断效果好不好。
+
+需要构建 Golden Dataset（黄金评估集），覆盖正常表达、口语表达、相似意图、否定表达、多轮指代、多意图、未知意图等场景。—— **Evaluation-driven Development（评估驱动开发）**
+
+- 优化时应当针对这些错误样本，调整意图定义、增加边界 Few-shot 示例、优化分类模型或设置二次确认机制，再执行回归评估。
+
+| 评估指标          | 作用                                   |
+| ----------------- | -------------------------------------- |
+| Accuracy          | 整体分类正确率                         |
+| Precision         | 被识别为某意图的请求中，有多少是正确的 |
+| Recall            | 某意图的真实请求中，有多少被正确识别   |
+| Macro-F1          | 平等衡量各意图类别的分类效果           |
+| Confusion Matrix  | 分析哪些意图最容易混淆                 |
+| OOD Detection     | 评估未知、超范围意图的识别能力         |
+| Slot Accuracy     | 业务参数提取准确率                     |
+| Task Success Rate | 最终业务任务完成率                     |
+| P95 Latency       | 意图识别的尾部延迟                     |
+| Cost per Request  | 单次请求平均成本                       |
+
+
+
+### LangGraph实现
+
+ LangGraph 中实现意图识别，核心就是使用 **State + Router Node + Conditional Edges（条件边）**，将意图识别的结果转换为图中的动态执行路径。
+
+| 组件              | 职责                                   | 类比传统后端    |
+| ----------------- | -------------------------------------- | --------------- |
+| State             | 保存用户输入、意图、执行结果等共享状态 | Request Context |
+| Router Node       | 调用 LLM 识别意图，并更新 State        | 请求解析器      |
+| Conditional Edges | 根据 State 中的意图决定下一个节点      | 动态路由表      |
+
+- **Router Node 负责判断意图，Conditional Edges 负责根据判断结果选择执行路径**
+
+```mermaid
+flowchart TD
+    START([START]) --> Router["Router Node<br/>LLM 意图识别"]
+    Router --> Decision{"Conditional Edges<br/>读取 State.intent"}
+
+    Decision -->|knowledge| RAG["RAG Node"]
+    Decision -->|order| Order["Order Node"]
+    Decision -->|chat| Chat["Chat Node"]
+    Decision -->|unknown| Clarify["Clarify Node"]
+
+    RAG --> END([END])
+    Order --> END
+    Chat --> END
+    Clarify --> END
+
+```
+
+
+
+```py
+import os
+from typing import TypedDict, Literal
+from pydantic import BaseModel
+from langchain_openai import ChatOpenAI
+from langgraph.graph import StateGraph, START, END
+
+Intent = Literal[
+    "knowledge",
+    "order",
+    "chat",
+    "unknown"
+]
+
+# LangGraph 共享状态 (定义整个 Graph 的共享状态)
+class AgentState(TypedDict, total=False):
+    query: str
+    intent: Intent
+    answer: str
+
+# LLM 结构化输出 (约束 LLM 意图识别的输出结构)
+class IntentResult(BaseModel):
+    intent: Intent
+
+llm = ChatOpenAI(
+    model=os.environ["LLM_MODEL"],
+    temperature=0
+)
+# 约束 LLM 的输出结构 
+intent_llm = llm.with_structured_output(
+    IntentResult,
+    method="json_schema"
+)
+=====================
+ROUTER_PROMPT = """
+你是一个智能客服意图分类器。
+请根据用户输入，从以下意图中选择一个：
+- knowledge：咨询产品知识、业务规则、使用说明
+- order：查询订单、物流、配送状态
+- chat：闲聊、问候、一般性对话
+- unknown：意图不明确或超出系统能力范围
+要求：
+1. 只能选择预定义的意图。
+2. 不要回答用户问题，只进行意图分类。
+3. 无法判断时返回 unknown。
+示例：
+"你们的退货政策是什么？" -> knowledge
+"我的快递到哪里了？" -> order
+"你好，很高兴认识你" -> chat
+"帮我处理一下" -> unknown
+"""
+
+def router_node(state: AgentState) -> dict:
+    result = intent_llm.invoke([
+        ("system", ROUTER_PROMPT),
+        ("human", state["query"])
+    ])
+    return {
+        "intent": result.intent
+    }
+    # 节点不需要返回完整的 State，只需要返回自己负责更新的字段
+=============定义不同的业务节点==========
+def rag_node(state: AgentState) -> dict:
+    # 实际项目中调用 RAG 检索生成链路
+    return {
+        "answer": f"[RAG] 正在检索：{state['query']}"
+    }
+
+
+def order_node(state: AgentState) -> dict:
+    # 实际项目中调用订单查询 API
+    return {
+        "answer": "[订单查询] 请提供您的订单号。"
+    }
+
+
+def chat_node(state: AgentState) -> dict:
+    response = llm.invoke(state["query"])
+
+    return {
+        "answer": response.content
+    }
+
+
+def clarify_node(state: AgentState) -> dict:
+    return {
+        "answer": "请进一步描述您的具体需求。"
+    }
+=========# 定义条件路由函数（核心） ===========
+def route_by_intent(state: AgentState) -> Intent:
+    return state["intent"]
+	# 条件路由函数只需要进行确定性的路径选择
+=======# 构建 LangGraph 工作流 ===========
+builder = StateGraph(AgentState)
+
+# 1. 注册节点
+builder.add_node("router", router_node)
+builder.add_node("rag", rag_node)
+builder.add_node("order", order_node)
+builder.add_node("chat", chat_node)
+builder.add_node("clarify", clarify_node)
+
+# 2. 设置入口
+builder.add_edge(START, "router")
+
+# 3. 添加条件边
+builder.add_conditional_edges(
+    "router",		# 从哪个节点出发
+    route_by_intent,	# 根据什么逻辑决定执行路径
+    {
+        "knowledge": "rag",
+        "order": "order",
+        "chat": "chat",
+        "unknown": "clarify"
+    }	# 路由表
+)
+
+# 4. 设置各个分支的结束节点
+builder.add_edge("rag", END)
+builder.add_edge("order", END)
+builder.add_edge("chat", END)
+builder.add_edge("clarify", END)
+
+# 5. 编译工作流
+graph = builder.compile()
+
+print(graph.get_graph().draw_mermaid())
+```
+
+- 每个节点都可以理解为一个独立的业务处理器（Handler）。
+
+  实际开发时，节点内部既可以是普通 Python 函数，也可以是 RAG Chain、Tool Calling Agent、子图（Subgraph）或者外部微服务调用
+
+
+
+
+
+
+
+
+
+## 意图切换（Intent Switching）
+
+
+
+
+
+
+
+
+
+
+
+## Agent loop
+
+
+
+
+
+
+
+
+
+
 
 ## LangChain
 
 
+
+
+
+
+
 ## LangGraph
+
+
+
+
+
+
+
+
+
+
+
+## 手写对比
+
+
+
+| AI Agent 开发             | 传统后端开发类比                                           |
+| ------------------------- | ---------------------------------------------------------- |
+| 使用 LangChain 开发 Agent | 使用 Spring Boot 开发业务                                  |
+| 使用 LangGraph 编排 Agent | 使用状态机、工作流引擎编排业务                             |
+| 手写 Agent Loop           | 自己实现核心请求处理与调度逻辑                             |
+| 自研 Agent Runtime        | 开发内部框架、任务调度引擎、中间件                         |
+| 开发 Agent Harness        | 构建包含运行时、工具环境、安全约束和反馈机制的完整执行系统 |
+
+
+
+| 对比维度     | 手写 Agent             | LangChain        | LangGraph         |
+| ------------ | ---------------------- | ---------------- | ----------------- |
+| 抽象层级     | 低                     | 高               | 中低              |
+| Agent Loop   | 自己实现               | 框架封装         | 自定义图结构      |
+| 工具执行     | 自己实现               | 自动处理         | ToolNode 或自定义 |
+| 状态管理     | 自己设计               | 高层抽象         | 显式 State        |
+| 持久化恢复   | 自己实现               | 可接入持久化     | Checkpointer      |
+| 控制流       | 完全自主               | 高层封装为主     | 高度可定制        |
+| 开发效率     | 较低                   | 高               | 中高              |
+| 调试难度     | 代码透明，但需自建工具 | 需要理解框架抽象 | 执行路径较清晰    |
+| 原理学习价值 | 很高                   | 中等             | 很高              |
+| 生产工程能力 | 取决于自身实现         | 取决于扩展设计   | 取决于扩展设计    |
+
+
+
+
+
+
+
+
+
+
 
 
 ## Pydantic
