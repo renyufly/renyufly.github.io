@@ -95,6 +95,563 @@ flowchart TD
 
 
 
+## 技术演进历史
+
+1960—1977
+
+**计算机网络与并发基础**
+
+分组交换、ARPANET、进程、并发、TCP
+
+1978—1989
+
+**分布式理论奠基**
+
+逻辑时钟、分布式事务、拜占庭将军、FLP、RPC
+
+1990—1999
+
+**分布式算法与互联网商业化**
+
+Paxos、MVCC、分布式快照、CDN、一致性哈希
+
+2000—2009
+
+**互联网大规模分布式系统**
+
+CAP、GFS、MapReduce、Bigtable、Dynamo
+
+2010—2014
+
+**分布式基础设施开源化**
+
+Kafka、Spark、Raft、etcd、Spanner、Docker
+
+2015—2019
+
+**云原生与微服务时代**
+
+Kubernetes、Service Mesh、Serverless、分布式数据库
+
+2020—2022
+
+**云基础设施与 AI 计算融合**
+
+存算分离、湖仓一体、ZeRO、FSDP、大规模训练
+
+2023—至今
+
+**大模型与异构分布式计算**
+
+LLM Serving、PagedAttention、GPU 集群调度、推理分离
+
+四次重心转移：
+
+**让计算机能够互联 → 让多台计算机正确协作 → 让海量机器高效可靠地协作 → 让异构计算资源以更低成本协作。**
+
+
+
+> ## **网络、操作系统与并发计算**
+>
+> **时代背景：如何让计算机之间建立通信，以及让多个任务共享计算资源。**
+>
+> | 年份  | 理论 / 技术里程碑            | 工业应用及工程产物     |
+> | ----- | ---------------------------- | ---------------------- |
+> | 1960s | Packet Switching（分组交换） | ARPANET、互联网基础    |
+> | 1965  | Semaphore（信号量）          | 操作系统并发控制       |
+> | 1967  | Amdahl's Law                 | 并行计算性能分析       |
+> | 1969  | ARPANET                      | 早期计算机网络         |
+> | 1969  | Unix                         | 现代操作系统基础       |
+> | 1970  | Relational Model（关系模型） | IBM System R、Oracle   |
+> | 1972  | B+ Tree 相关早期研究         | 数据库、文件系统索引   |
+> | 1973  | Ethernet                     | 局域网、数据中心网络   |
+> | 1974  | TCP 早期设计                 | 互联网通信             |
+> | 1974  | Monitor（管程）              | Java Monitor、并发编程 |
+> | 1976  | Two-Phase Locking（2PL）     | 数据库事务并发控制     |
+> | 1976  | System R                     | IBM 关系型数据库研究   |
+> | 1970s | Two-Phase Commit（2PC）      | 分布式数据库事务       |
+> | 1977  | RAID 相关早期思想            | 后续磁盘冗余存储体系   |
+>
+> 这一阶段产生的技术，主要构成今天分布式系统的底层基础：OS、Network、Concurrency、Database。
+
+> ## **分布式系统理论奠基**
+>
+> **时代背景：计算机已经能够互联，但如何保证多台机器协作的正确性？**
+>
+> | 年份 | 理论 / 算法 / 协议         | 后续工程应用                 |
+> | ---- | -------------------------- | ---------------------------- |
+> | 1978 | Lamport Clock              | 分布式事件排序               |
+> | 1978 | Happens-before             | 因果关系、并发分析           |
+> | 1978 | State Machine Replication  | Paxos、Raft 复制状态机       |
+> | 1978 | CSP                        | Go Channel、并发模型         |
+> | 1979 | Sequential Consistency     | 多处理器、分布式共享内存     |
+> | 1979 | Weighted Voting / Quorum   | Dynamo、Cassandra            |
+> | 1981 | Three-Phase Commit（3PC）  | 分布式事务研究               |
+> | 1981 | TCP/IP 标准化              | 互联网、RPC                  |
+> | 1981 | MVCC 经典研究              | PostgreSQL、MySQL、Oracle    |
+> | 1982 | Byzantine Generals Problem | BFT、区块链                  |
+> | 1983 | DNS                        | 域名解析、服务发现           |
+> | 1983 | ACID 术语                  | 事务型数据库                 |
+> | 1984 | RPC 经典论文               | ONC RPC、Thrift、gRPC        |
+> | 1984 | NFS                        | Sun 分布式文件系统           |
+> | 1985 | FLP Impossibility          | 分布式共识理论边界           |
+> | 1985 | Chandy-Lamport Snapshot    | Flink Checkpoint、分布式快照 |
+> | 1987 | Saga                       | 微服务长事务                 |
+> | 1987 | Epidemic Algorithm         | Gossip、反熵同步             |
+> | 1988 | Vector Clock               | Dynamo、Riak                 |
+> | 1988 | Viewstamped Replication    | 容错复制、共识协议           |
+> | 1988 | Partial Synchrony          | 共识协议的活性分析           |
+> | 1988 | RAID 经典论文              | 企业级存储系统               |
+> | 1989 | Lease                      | 分布式锁、缓存一致性         |
+>
+> 这个阶段非常重要。今天面试中的很多分布式核心问题，实际上在互联网大规模商业化之前就已经被提出。
+
+> ## **分布式算法成熟与互联网商业化**
+>
+> **时代背景：互联网开始商业化，企业需要高可用数据库、远程服务、负载均衡和分布式存储。**
+>
+> | 年份 | 理论 / 技术                      | 工业应用及工程产物           |
+> | ---- | -------------------------------- | ---------------------------- |
+> | 1990 | Linearizability                  | 强一致性 KV、分布式锁        |
+> | 1990 | State Machine Replication 系统化 | 高可用服务                   |
+> | 1990 | Paxos 早期论文提交               | 后来的 Chubby、Spanner       |
+> | 1991 | World Wide Web                   | Web 服务架构                 |
+> | 1992 | ARIES / WAL 恢复机制             | 事务型数据库                 |
+> | 1993 | CORBA 早期标准                   | 分布式对象调用               |
+> | 1994 | MPI 1.0                          | HPC、分布式并行计算          |
+> | 1995 | MySQL                            | Web 应用数据库               |
+> | 1995 | Java                             | 企业级后端                   |
+> | 1996 | LSM Tree                         | LevelDB、RocksDB、HBase      |
+> | 1996 | Java RMI                         | Java 分布式服务              |
+> | 1996 | HTTP/1.0                         | Web 服务                     |
+> | 1997 | Consistent Hashing               | CDN、分布式缓存、KV Store    |
+> | 1997 | HTTP/1.1                         | Web 长连接                   |
+> | 1997 | Java RMI / EJB 相关企业生态      | 分布式企业应用               |
+> | 1998 | Paxos 正式发表                   | Google、Microsoft 等后续应用 |
+> | 1998 | Akamai 成立                      | 商业 CDN                     |
+> | 1999 | PBFT                             | 拜占庭容错系统               |
+> | 1999 | TCC 相关早期事务研究             | 后续金融分布式事务           |
+>
+> Paxos 的历史尤其值得注意：1990 年提交论文，1998 年正式发表，2000 年代才随着大规模互联网基础设施的发展进入更广泛的工业实践
+
+> ## **互联网大规模分布式系统爆发**
+>
+> **时代背景：Google、Amazon、Facebook 等企业面对海量数据和用户，传统单机数据库与服务器架构无法满足需求。**
+>
+> 这是现代分布式系统最重要的十年之一。
+>
+> | 年份      | 理论 / 系统                              | 企业或组织           | 后续工程产物         |
+> | --------- | ---------------------------------------- | -------------------- | -------------------- |
+> | 2000      | CAP 猜想                                 | UC Berkeley          | 分布式数据库选型     |
+> | 2000      | REST                                     | Roy Fielding         | RESTful API          |
+> | 2000      | Nginx 开始研发（约 2002 年进入开发阶段） | Igor Sysoev          | 反向代理、负载均衡   |
+> | 2001      | Paxos Made Simple                        | Microsoft Research   | 共识算法工程化       |
+> | 2002      | CAP 定理证明                             | MIT                  | 一致性与可用性分析   |
+> | 2002      | DHT 相关研究                             | 学术界               | P2P、分布式路由      |
+> | 2003      | GFS                                      | Google               | HDFS                 |
+> | 2003      | Memcached                                | LiveJournal          | 分布式缓存           |
+> | 2003      | Slurm                                    | HPC 社区             | 集群任务调度         |
+> | 2004      | MapReduce                                | Google               | Hadoop、Spark        |
+> | 2004      | Nginx 公开发布                           | Nginx                | Web Gateway          |
+> | 2004—2008 | Borg 早期生产实践                        | Google               | Kubernetes           |
+> | 2005      | Git                                      | Linux 社区           | 分布式版本控制       |
+> | 2005      | Thrift 开始研发                          | Facebook             | 跨语言 RPC           |
+> | 2006      | Bigtable                                 | Google               | HBase、Cassandra     |
+> | 2006      | Chubby                                   | Google               | ZooKeeper 等协调服务 |
+> | 2006      | Hadoop                                   | Yahoo / Apache       | 大数据生态           |
+> | 2006      | S3                                       | Amazon               | 云对象存储           |
+> | 2006      | EC2                                      | Amazon               | 云计算基础设施       |
+> | 2006      | Ceph 论文                                | UCSC                 | 分布式存储           |
+> | 2006      | CUDA                                     | NVIDIA               | GPU 通用计算         |
+> | 2007      | Dynamo                                   | Amazon               | Cassandra、Riak      |
+> | 2007      | RabbitMQ                                 | Rabbit Technologies  | 消息队列             |
+> | 2007      | Thrift 开源                              | Facebook             | RPC 框架             |
+> | 2007      | Linux cgroups 进入主线                   | Google 等            | 容器资源隔离         |
+> | 2008      | Cassandra 开源                           | Facebook             | 分布式 NoSQL         |
+> | 2008      | HBase                                    | Apache               | 分布式列族数据库     |
+> | 2008      | ZooKeeper 开源                           | Yahoo                | 分布式协调           |
+> | 2008      | LXC                                      | Linux 社区           | Linux 容器           |
+> | 2009      | Redis                                    | Salvatore Sanfilippo | 缓存、KV、消息       |
+> | 2009      | Spark 早期研发                           | UC Berkeley          | 分布式计算引擎       |
+> | 2009      | Bitcoin 网络上线                         | Bitcoin 社区         | 去中心化账本         |
+>
+> 其中 Google 的 GFS、MapReduce、Bigtable、Chubby，以及 Amazon 的 Dynamo，直接影响了后来大量开源基础设施的设计
+
+```mermaid
+flowchart TD
+    G["Google 工业实践"]
+    A["Amazon 工业实践"]
+    G --> GFS["GFS · 2003"]
+    G --> MR["MapReduce · 2004"]
+    G --> BT["Bigtable · 2006"]
+    G --> CH["Chubby · 2006"]
+    A --> DY["Dynamo · 2007"]
+    GFS --> HDFS["HDFS"]
+    MR --> HD["Hadoop MapReduce"]
+    BT --> HB["HBase"]
+    BT --> CA["Cassandra"]
+    DY --> CA
+    DY --> RI["Riak"]
+    CH --> ZK["ZooKeeper"]
+    HD --> SP["Spark"]
+```
+
+> ## **分布式基础设施开源化**
+>
+> **时代背景：大型互联网公司的内部基础设施逐渐转化为通用开源组件，中小企业也开始具备构建大规模分布式系统的能力。**
+>
+> | 年份 | 理论 / 技术 / 系统        | 企业或组织       | 应用方向           |
+> | ---- | ------------------------- | ---------------- | ------------------ |
+> | 2010 | ZooKeeper 论文            | Yahoo            | 分布式协调         |
+> | 2010 | Dapper                    | Google           | 分布式链路追踪     |
+> | 2010 | Spark 早期论文            | UC Berkeley      | 内存计算           |
+> | 2010 | Percolator                | Google           | 分布式事务         |
+> | 2010 | CRDT 早期系统化研究       | 学术界           | 无冲突数据复制     |
+> | 2010 | OpenStack                 | NASA / Rackspace | 私有云             |
+> | 2010 | Dubbo 早期实践            | Alibaba          | RPC、服务治理      |
+> | 2011 | Kafka 开源                | LinkedIn         | 分布式消息日志     |
+> | 2011 | LevelDB                   | Google           | LSM 存储引擎       |
+> | 2011 | Mesos                     | UC Berkeley      | 集群资源调度       |
+> | 2011 | Storm 开源                | Twitter 生态     | 实时流处理         |
+> | 2011 | Elasticsearch 早期发展    | Elastic          | 分布式搜索         |
+> | 2011 | Dubbo 开源                | Alibaba          | 微服务治理         |
+> | 2012 | Spanner                   | Google           | 全球分布式数据库   |
+> | 2012 | TrueTime                  | Google           | 全局时间与事务     |
+> | 2012 | PACELC                    | Daniel Abadi     | 一致性、延迟权衡   |
+> | 2012 | RDD 论文                  | UC Berkeley      | Spark 容错计算     |
+> | 2012 | Hystrix 开源              | Netflix          | 熔断、服务隔离     |
+> | 2012 | Eureka 开源               | Netflix          | 服务注册发现       |
+> | 2012 | DistBelief                | Google           | 分布式深度学习     |
+> | 2012 | DynamoDB 上线             | AWS              | 托管 NoSQL         |
+> | 2013 | Docker                    | dotCloud         | 容器化部署         |
+> | 2013 | etcd                      | CoreOS           | 分布式元数据       |
+> | 2013 | RocksDB                   | Facebook         | 高性能存储引擎     |
+> | 2013 | Jepsen                    | Kyle Kingsbury   | 分布式正确性测试   |
+> | 2013 | The Tail at Scale         | Google           | 尾延迟优化         |
+> | 2013 | Omega                     | Google           | 集群调度           |
+> | 2014 | Raft 论文                 | Stanford         | etcd、Consul、TiKV |
+> | 2014 | Kubernetes 开源           | Google           | 容器编排           |
+> | 2014 | Consul                    | HashiCorp        | 服务发现、协调     |
+> | 2014 | Flink 进入 Apache         | Apache           | 有状态流处理       |
+> | 2014 | Parameter Server 经典论文 | 学术界与工业界   | 分布式机器学习     |
+> | 2014 | AWS Lambda                | Amazon           | Serverless         |
+> | 2014 | Aurora 发布               | AWS              | 云原生关系数据库   |
+
+> ## **云原生、微服务与分布式数据库**
+>
+> **时代背景：分布式系统不再只是某个数据库或中间件，而是逐渐成为企业整个软件基础设施的运行方式。**
+>
+> | 年份 | 技术 / 系统                            | 企业或组织            | 应用方向             |
+> | ---- | -------------------------------------- | --------------------- | -------------------- |
+> | 2015 | Kubernetes 1.0                         | Google / CNCF         | 容器编排             |
+> | 2015 | Borg 论文                              | Google                | 大规模集群管理       |
+> | 2015 | gRPC                                   | Google                | 高性能 RPC           |
+> | 2015 | HTTP/2                                 | IETF                  | 多路复用通信         |
+> | 2015 | Prometheus 公开发布                    | SoundCloud            | 指标监控             |
+> | 2015 | TensorFlow                             | Google                | 分布式机器学习       |
+> | 2015 | NCCL 早期发布                          | NVIDIA                | GPU 集合通信         |
+> | 2015 | NVLink 技术公布后进入产品化阶段        | NVIDIA                | GPU 高速互联         |
+> | 2015 | TiDB 早期研发                          | PingCAP               | 分布式 SQL           |
+> | 2015 | The Dataflow Model                     | Google                | 流批统一             |
+> | 2016 | Google SRE Book                        | Google                | SLO、Error Budget    |
+> | 2016 | Envoy                                  | Lyft                  | 服务代理             |
+> | 2016 | Linkerd                                | Buoyant               | Service Mesh         |
+> | 2016 | Jaeger                                 | Uber                  | 分布式追踪           |
+> | 2016 | Apache Beam                            | Google / Apache       | 数据处理统一模型     |
+> | 2016 | CockroachDB Beta                       | Cockroach Labs        | 分布式 SQL           |
+> | 2016 | TiKV                                   | PingCAP               | 分布式事务 KV        |
+> | 2016 | TensorFlow Serving                     | Google                | 模型服务             |
+> | 2017 | Istio                                  | Google / IBM / Lyft   | Service Mesh         |
+> | 2017 | CockroachDB 1.0                        | Cockroach Labs        | 分布式数据库         |
+> | 2017 | TiDB 1.0                               | PingCAP               | 分布式数据库         |
+> | 2017 | Kafka Transactions                     | Apache                | 事务消息             |
+> | 2017 | Transformer                            | Google                | 大模型计算基础       |
+> | 2017 | Horovod                                | Uber                  | 分布式训练           |
+> | 2017 | Aurora 经典论文                        | AWS                   | 存算分离数据库       |
+> | 2017 | FoundationDB 被 Apple 开源前的内部发展 | Apple                 | 分布式事务数据库     |
+> | 2018 | FoundationDB 开源                      | Apple                 | 有序事务 KV          |
+> | 2018 | Ray 论文                               | UC Berkeley           | 分布式任务执行       |
+> | 2018 | GPipe                                  | Google                | Pipeline Parallelism |
+> | 2018 | PyTorch 1.0                            | Facebook              | 深度学习框架         |
+> | 2018 | Nacos                                  | Alibaba               | 服务发现、配置管理   |
+> | 2018 | Kubernetes GPU Device Plugin 进入 Beta | Kubernetes            | GPU 资源管理         |
+> | 2019 | OpenTelemetry                          | CNCF                  | 统一可观测性         |
+> | 2019 | Seata                                  | Alibaba 生态          | 分布式事务           |
+> | 2019 | Megatron-LM                            | NVIDIA                | Tensor Parallelism   |
+> | 2019 | PipeDream                              | Microsoft Research 等 | 流水线并行训练       |
+> | 2019 | Delta Lake 开源                        | Databricks            | 湖仓存储             |
+> | 2019 | ZeRO 预印本                            | Microsoft             | 模型状态分片         |
+
+> ## **云基础设施与 AI Infra 融合**
+>
+> **时代背景：传统分布式系统主要处理请求、数据和 CPU 资源，现在开始大规模处理 GPU、模型参数、梯度和张量。**
+>
+> | 年份 | 技术 / 系统                   | 企业或组织                   | 应用方向                   |
+> | ---- | ----------------------------- | ---------------------------- | -------------------------- |
+> | 2020 | ZeRO 正式发表                 | Microsoft                    | 分布式训练内存优化         |
+> | 2020 | DeepSpeed                     | Microsoft                    | 大模型训练                 |
+> | 2020 | PyTorch DDP 论文              | Facebook                     | 梯度同步                   |
+> | 2020 | GShard                        | Google                       | MoE、自动分片              |
+> | 2020 | Ray Serve                     | Anyscale / Ray               | 分布式模型服务             |
+> | 2020 | eBPF 云原生生态发展           | Cilium 等                    | 网络、安全、观测           |
+> | 2020 | Apache Iceberg 生态发展       | Netflix / Apache             | 湖仓数据管理               |
+> | 2021 | QUIC 标准化                   | IETF                         | 低延迟网络通信             |
+> | 2021 | Switch Transformer            | Google                       | Expert Parallelism         |
+> | 2021 | Megatron 大规模训练研究       | NVIDIA                       | DP + TP + PP               |
+> | 2021 | ZeRO-Infinity                 | Microsoft                    | CPU/NVMe Offload           |
+> | 2021 | KRaft 早期版本                | Kafka                        | 去 ZooKeeper 化            |
+> | 2021 | Lakehouse 论文                | Databricks 等                | 数据湖与数仓融合           |
+> | 2022 | HTTP/3                        | IETF                         | QUIC 上的 HTTP             |
+> | 2022 | PyTorch FSDP                  | Meta                         | 参数、梯度、优化器分片     |
+> | 2022 | PaLM / Pathways               | Google                       | 大规模分布式训练           |
+> | 2022 | Orca                          | Seoul National University 等 | Iteration-level Scheduling |
+> | 2022 | FlashAttention                | Stanford 等                  | GPU 内存访问优化           |
+> | 2022 | Speculative Decoding 早期研究 | Google 等                    | 推理加速                   |
+> | 2022 | Kueue 早期发展                | Kubernetes 社区              | AI/HPC 批任务调度          |
+> | 2022 | ChatGPT 上线                  | OpenAI                       | 大规模在线 LLM Serving     |
+
+> ## **大模型分布式基础设施**
+>
+> **时代背景：模型本身成为超大规模分布式计算任务，GPU 显存、网络带宽、调度效率和推理成本成为核心瓶颈。**
+>
+> | 年份    | 技术 / 系统                        | 企业或组织            | 应用方向                      |
+> | ------- | ---------------------------------- | --------------------- | ----------------------------- |
+> | 2023    | PagedAttention                     | UC Berkeley 等        | KV Cache 内存管理             |
+> | 2023    | vLLM                               | UC Berkeley           | 高吞吐 LLM Serving            |
+> | 2023    | TensorRT-LLM                       | NVIDIA                | GPU 推理优化                  |
+> | 2023    | FlashAttention-2                   | 学术界                | Attention Kernel 优化         |
+> | 2023    | SGLang 早期研究                    | 学术界                | LLM 程序与推理运行时          |
+> | 2023    | Sarathi 早期研究                   | Microsoft Research 等 | Chunked Prefill               |
+> | 2023    | AlpaServe                          | UC Berkeley 等        | 模型并行服务                  |
+> | 2023    | Splitwise                          | Microsoft Research 等 | Prefill/Decode 分离           |
+> | 2024    | DistServe                          | 学术界                | Prefill/Decode 分离           |
+> | 2024    | SGLang 论文                        | 学术界                | RadixAttention、前缀缓存      |
+> | 2024    | Sarathi-Serve                      | Microsoft Research 等 | 推理调度                      |
+> | 2024    | FlashAttention-3                   | 学术界                | Hopper GPU 优化               |
+> | 2024    | Mooncake                           | Moonshot AI 等        | KV Cache 中心化架构           |
+> | 2024    | NVIDIA Dynamo 前身相关推理架构研究 | 工业界                | 分布式推理                    |
+> | 2025    | NVIDIA Dynamo                      | NVIDIA                | 分布式推理运行时              |
+> | 2025    | DeepEP                             | DeepSeek              | MoE 专家并行通信              |
+> | 2025    | DeepGEMM                           | DeepSeek              | 高性能低精度计算              |
+> | 2025    | LMCache 相关研究与生态发展         | 开源社区              | 跨请求、跨实例 KV Cache       |
+> | 2025 起 | 分布式推理与异构调度持续演进       | 工业界                | GPU 利用率、Goodput、推理成本 |
+>
+> 这一阶段可以看作传统分布式技术在 AI 工作负载上的重新组合
+
+
+
+
+
+```
+L1 · 计算机科学基础
+
+Operating System
+
+
+Concurrency
+
+
+Memory & I/O
+
+
+Computer Network
+
+
+Database Fundamentals
+
+
+
+
+
+
+L2 · 分布式理论
+
+Time & Ordering
+
+
+Failure Model
+
+
+Consistency
+
+
+Consensus
+
+
+CAP / FLP
+
+
+Distributed Transaction
+
+
+
+
+
+
+L3 · 分布式核心机制
+
+Replication
+
+
+Partitioning
+
+
+Coordination
+
+
+Communication
+
+
+Scheduling
+
+
+Fault Tolerance
+
+
+
+
+
+
+L4 · 分布式工程组件
+
+Distributed Cache
+
+
+Message Queue
+
+
+Distributed Database
+
+
+Distributed Storage
+
+
+RPC / Gateway
+
+
+Stream Processing
+
+
+
+
+
+
+L5 · 云原生基础设施
+
+Container
+
+
+Kubernetes
+
+
+Microservices
+
+
+Service Mesh
+
+
+Observability
+
+
+Cloud Computing
+
+
+
+
+
+L6 · Backend Infra
+High Concurrency
+
+High Availability
+
+Data Infrastructure
+
+Service Platform
+
+Distributed SQL
+
+System Design
+
+
+
+L6 · AI Infra
+GPU & CUDA
+
+NCCL / RDMA
+
+Distributed Training
+
+Distributed Inference
+
+GPU Scheduling
+
+AI Platform
+
+
+
+
+
+L7 · Large-scale System Design
+Scalability · Reliability · Performance · Cost
+```
+
+
+
+| 根本问题                 | 对应技术体系                    |
+| ------------------------ | ------------------------------- |
+| 多台机器如何通信？       | Network、RPC                    |
+| 如何确定事件的先后顺序？ | Clock、Causality                |
+| 如何让多台机器达成一致？ | Consensus                       |
+| 如何让数据不丢失？       | Replication、Durability         |
+| 如何让数据突破单机容量？ | Partitioning                    |
+| 如何保证数据正确？       | Consistency、Transaction        |
+| 如何协调共享资源？       | Lock、Lease、Coordination       |
+| 如何处理大量计算任务？   | Scheduling、Parallelism         |
+| 如何处理机器和网络故障？ | Fault Tolerance                 |
+| 如何承载海量请求？       | Load Balancing、Caching         |
+| 如何避免系统过载？       | Backpressure、Load Shedding     |
+| 如何知道系统是否正常？   | Observability、SLO              |
+| 如何提高资源利用率？     | Batching、Pooling、Bin Packing  |
+| 如何降低通信与计算成本？ | Locality、Overlap、Optimization |
+
+
+
+| 技术领域           | Backend 电商项目       | AI Infra 项目            |
+| ------------------ | ---------------------- | ------------------------ |
+| 01. 分布式理论     | CAP、FLP               | CAP、FLP                 |
+| 02. 分布式时间     | Clock、事件排序        | 任务状态、事件排序       |
+| 03. 分布式共识     | 数据库、etcd           | 集群控制面               |
+| 04. 分布式一致性   | 订单、库存             | 元数据、模型版本         |
+| 05. 分布式锁与协调 | 共享资源、任务互斥     | Leader Election          |
+| 06. 分布式事务     | 支付、库存、Saga       | 资源预留、任务状态协调   |
+| 07. 分布式存储     | TiDB、Ceph、S3         | Dataset、Checkpoint      |
+| 08. 分布式缓存     | Redis、Memcached       | KV Cache、Prefix Cache   |
+| 09. 分布式消息     | Kafka、RocketMQ        | 任务队列、事件总线       |
+| 10. 分布式计算     | Spark、Flink           | DDP、TP、PP、Ray         |
+| 11. 分布式网络     | RPC、CDN、Service Mesh | RDMA、NCCL、NVLink       |
+| 12. 分布式调度     | Kubernetes、Airflow    | Slurm、Volcano、Kueue    |
+| 13. 分布式服务治理 | Nacos、Envoy           | Model Router、Gateway    |
+| 14. 分布式容错     | Failover、Retry        | Elastic Training、Resume |
+| 15. 分布式可观测性 | Prometheus、OTel       | DCGM、Nsight、OTe        |
+
+
+
+| 技术领域    | 工程应用            | 底层实现实验                  |
+| ----------- | ------------------- | ----------------------------- |
+| 分布式锁    | 使用 etcd           | 实现 Lease + Fencing Token 锁 |
+| 分布式共识  | 使用 etcd           | 手写 Mini-Raft                |
+| 分布式缓存  | 使用 Redis          | 实现分片 KV Cache             |
+| 分布式存储  | 使用 TiKV           | 实现 Raft KV Store            |
+| 分布式消息  | 使用 Kafka          | 实现持久化消息日志            |
+| 分布式事务  | 使用 Saga           | 实现事务协调器                |
+| 分布式计算  | 使用 Spark          | 实现 Mini-MapReduce           |
+| 分布式网络  | 使用 gRPC           | 实现 RPC Framework            |
+| 分布式调度  | 使用 Kubernetes     | 实现 Task Scheduler           |
+| 分布式容错  | 使用 Failover       | 实现故障检测与恢复            |
+| AI 集合通信 | 使用 NCCL           | 实现教学版 Ring AllReduce     |
+| AI 推理调度 | 使用 vLLM           | 实现 Continuous Batching      |
+| AI 内存管理 | 使用 PagedAttention | 实现 KV Block Allocator       |
+
 
 
 
@@ -129,6 +686,78 @@ flowchart TD
 > > 传统方案需要用 Spark 洗数据、用 Slurm/MPI 跑训练、再用 Kubernetes + FastAPI 写推理服务，组件割裂；Ray 用同一套 Python 框架打通了从 CPU 数据预处理到多卡 GPU 训练、推理的全链路
 
  
+
+
+
+## **分布式共识与一致性**
+
+
+
+
+
+
+
+
+
+## 分布式事务
+
+
+
+
+
+
+
+
+
+
+
+## 分布式存储
+
+
+
+
+
+
+
+## **分布式消息与数据计算**
+
+
+
+
+
+
+
+## **分布式通信与网络**
+
+
+
+
+
+
+
+## **分布式协调与服务治理**
+
+
+
+
+
+
+
+
+
+## **分布式资源调度与云计算**
+
+
+
+
+
+
+
+
+
+
+
+
 
 ### 分布式工具
 
@@ -372,3 +1001,645 @@ LLM：工具主要围绕**突破单卡显存限制、多卡/多机高带宽计�
 
 
 ## 分布式推理-LLM
+
+
+
+
+
+
+
+## 项目中用法
+
+- **Backend 项目：构建一个类似Amazon 的分布式电商交易平台。**
+
+假设平台拥有千万级用户、百万级商品，需要支持商品搜索、购物车、下单、库存扣减、支付、物流、秒杀以及实时数据分析。
+
+```mermaid
+flowchart TD
+    U["Web / App 用户"] --> CDN["CDN / DNS"]
+    CDN --> LB["Nginx / Load Balancer"]
+    LB --> GW["API Gateway"]
+    GW --> US["用户服务"]
+    GW --> PS["商品服务"]
+    GW --> OS["订单服务"]
+    GW --> SS["搜索服务"]
+    GW --> CS["购物车服务"]
+    OS --> IS["库存服务"]
+    OS --> PAY["支付服务"]
+    PS --> R["Redis Cluster"]
+    CS --> R
+    US --> DB["MySQL 分布式数据库集群"]
+    PS --> DB
+    OS --> DB
+    IS --> DB
+    PAY --> DB
+    SS --> ES["Elasticsearch"]
+    DB --> CDC["CDC / Debezium"]
+    CDC --> MQ["Kafka Cluster"]
+    OS --> MQ
+    MQ --> LS["物流服务"]
+    MQ --> NS["通知服务"]
+    MQ --> FL["Flink / Spark"]
+    FL --> OL["ClickHouse / 数据湖"]
+    PS --> S3["S3 / 对象存储"]
+```
+
+```
+支撑整个平台的基础设施
+服务协调
+etcd / ZooKeeper / Nacos
+
+资源调度
+Docker / Kubernetes
+
+服务通信
+gRPC / Dubbo / Envoy
+
+可观测性
+Prometheus / Grafana / OTel
+
+可靠性
+Retry / Circuit Breaker / SLO
+
+数据正确性
+Raft / MVCC / Saga / 2PC
+```
+
+**演进状况：**
+
+单机应用：解决基本业务需求
+
+```
+Client Backend MySQL
+```
+
+| 引入知识                     | 工程技术   |
+| ---------------------------- | ---------- |
+| Process、Thread、Concurrency | Java / Go  |
+| TCP、HTTP                    | Web Server |
+| B+ Tree、Index               | MySQL      |
+| ACID、MVCC、2PL              | InnoDB     |
+| WAL、Crash Recovery          | Redo Log   |
+| Connection Pool              | HikariCP   |
+
+
+
+应用水平扩容：单台服务器扛不住请求
+
+| 引入知识           | 工程技术       |
+| ------------------ | -------------- |
+| Load Balancing     | Nginx、HAProxy |
+| Stateless Service  | 无状态应用     |
+| Session Sharing    | Redis、Token   |
+| Health Check       | 心跳与探活     |
+| Horizontal Scaling | 多实例部署     |
+| Reverse Proxy      | Nginx          |
+
+- 数据库仍然只有一台
+
+分布式缓存：数据库读取压力过大
+
+| 引入知识              | 工程技术             |
+| --------------------- | -------------------- |
+| Cache Aside           | Redis                |
+| TTL、LRU、LFU         | 缓存淘汰             |
+| Consistent Hashing    | Memcached 客户端分片 |
+| Hash Slot             | Redis Cluster        |
+| Replication、Failover | Redis Sentinel       |
+| Cache Invalidation    | 缓存一致性           |
+| Hotspot               | 热 Key 治理          |
+
+开始遇到缓存穿透、击穿、雪崩以及数据库与缓存一致性问题
+
+
+
+数据库分布式化：单机容量和可用性达到瓶颈
+
+| 引入知识             | 工程技术          |
+| -------------------- | ----------------- |
+| Leader-Follower      | MySQL Replication |
+| Read/Write Splitting | ProxySQL          |
+| Sharding             | ShardingSphere    |
+| Data Migration       | 在线扩缩容        |
+| Consensus、Raft      | TiKV、CockroachDB |
+| Quorum               | 多副本一致性      |
+| CAP、PACELC          | 数据库架构选型    |
+| LSM Tree             | RocksDB、TiKV     |
+
+可以选择 MySQL 分库分表路线，也可以选择 TiDB 等分布式数据库路线
+
+
+
+微服务拆分：单体应用越来越难维护
+
+| 引入知识                 | 工程技术              |
+| ------------------------ | --------------------- |
+| RPC、Serialization       | gRPC、Protobuf、Dubbo |
+| Service Discovery        | Nacos、Consul         |
+| Distributed Coordination | etcd、ZooKeeper       |
+| Lease、Heartbeat         | 服务注册与探活        |
+| Configuration Management | Nacos                 |
+| API Gateway              | Kong、APISIX          |
+| Service Mesh             | Envoy、Istio          |
+
+原本的本地函数调用变成了网络调用，Partial Failure 成为日常问题
+
+
+
+分布式事务：跨服务下单如何保证正确性
+
+| 引入知识             | 工程技术             |
+| -------------------- | -------------------- |
+| 2PC、XA              | 分布式数据库事务     |
+| Saga、TCC            | Seata、业务补偿      |
+| Idempotency          | 幂等键、唯一索引     |
+| Distributed Lock     | etcd、ZooKeeper      |
+| Fencing Token        | 防止过期锁持有者写入 |
+| Transactional Outbox | DB + Kafka           |
+| Eventual Consistency | 异步业务协调         |
+
+这是分布式理论与实际业务结合最紧密的阶段之一
+
+
+
+消息队列：同步调用链太长，服务耦合严重
+
+| 引入知识                 | 工程技术          |
+| ------------------------ | ----------------- |
+| Pub/Sub、Event Streaming | Kafka             |
+| Append-only Log          | Kafka Partition   |
+| Consumer Group、Offset   | 消费者协调        |
+| At-least-once            | 消息可靠投递      |
+| Exactly-once             | Kafka 事务、Flink |
+| Retry、DLQ               | 消费失败处理      |
+| Backpressure             | 消费速率控制      |
+| CDC                      | Debezium、Canal   |
+
+物流、通知、积分等非核心业务逐渐从下单关键路径中移出
+
+
+
+大数据与搜索：业务数据产生新的价值
+
+| 业务需求     | 引入技术                | 工程工具      |
+| ------------ | ----------------------- | ------------- |
+| 商品全文搜索 | Inverted Index          | Elasticsearch |
+| 实时销售统计 | Stream Processing       | Flink         |
+| 历史订单分析 | Batch Processing        | Spark         |
+| 多维度报表   | Columnar Storage、OLAP  | ClickHouse    |
+| 海量图片存储 | Object Storage          | S3、MinIO     |
+| 海量离线数据 | Distributed File System | HDFS          |
+| 实时数据同步 | CDC                     | Debezium      |
+| 数据湖       | Lakehouse               | Iceberg       |
+
+由 OLTP 交易系统逐渐演进出独立的数据基础设施
+
+
+
+云原生：几百个服务如何部署和管理
+
+| 引入知识                   | 工程技术             |
+| -------------------------- | -------------------- |
+| Namespace、cgroups         | Docker               |
+| Container Runtime          | containerd           |
+| Cluster Scheduling         | Kubernetes           |
+| Bin Packing                | Kubernetes Scheduler |
+| Control Plane / Data Plane | Kubernetes           |
+| Declarative State          | Controller、Operator |
+| Consensus                  | etcd / Raft          |
+| Autoscaling                | HPA、KEDA            |
+| Rolling Update             | Deployment           |
+| Workflow Scheduling        | Airflow、Argo        |
+
+分布式系统开始负责管理其他分布式系统
+
+
+
+高可用与可靠性：应对秒杀、故障和突发流量
+
+| 引入知识               | 工程技术               |
+| ---------------------- | ---------------------- |
+| Rate Limiting          | Token Bucket、Redis    |
+| Circuit Breaker        | Sentinel、Resilience4j |
+| Bulkhead               | 线程池与资源隔离       |
+| Retry、Backoff、Jitter | RPC Client             |
+| Load Shedding          | Gateway                |
+| Metrics                | Prometheus             |
+| Logging                | ELK、Loki              |
+| Distributed Tracing    | OpenTelemetry、Jaeger  |
+| Chaos Engineering      | Chaos Mesh             |
+| Consistency Testing    | Jepsen                 |
+| SLI、SLO、Error Budget | SRE                    |
+
+最终目标从功能可用变成稳定、可靠、可扩展、可观测且成本可控
+
+
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant G as Gateway
+    participant O as 订单服务
+    participant R as Redis
+    participant I as 库存服务
+    participant D as Database
+    participant P as 支付服务
+    participant K as Kafka
+    participant L as 物流服务
+
+    U->>G: 提交订单
+    Note over G: HTTP / 限流 / 负载均衡
+    G->>O: RPC
+    O->>R: 查询商品缓存
+    R-->>O: 商品信息
+    O->>D: 创建待支付订单
+    Note over D: MVCC / WAL / 幂等
+    O->>I: 预留库存
+    I->>D: 库存事务
+    O->>P: 发起支付
+    P-->>O: 支付成功
+    O->>D: 更新订单 + Outbox
+    D-->>K: CDC 发布订单事件
+    K-->>L: 异步消费
+    O-->>G: 返回订单结果
+    G-->>U: 下单成功
+```
+
+
+
+
+
+- **AI Infra 项目：构建一个类似 ChatGPT 的大模型训练与推理服务平台**
+
+构建一个支持多模型、多用户、多 GPU 的 LLM 平台。
+
+不仅要能够训练模型，还要支持模型部署、在线推理、流式输出、自动扩缩容、GPU 资源管理和故障恢复。
+
+```mermaid
+flowchart TD
+    U["用户 / API Client"] --> GW["LLM API Gateway"]
+    GW --> RT["Model Router"]
+    RT --> SC["Inference Scheduler"]
+    SC --> PF["Prefill GPU Workers"]
+    SC --> DC["Decode GPU Workers"]
+    PF --> KV["Distributed KV Cache"]
+    KV --> DC
+    DC --> OUT["Streaming Response"]
+    OUT --> U
+    DATA["Training Dataset"] --> ST["S3 / Distributed Storage"]
+    ST --> TR["Distributed Training"]
+    TR --> GPU["GPU Cluster"]
+    TR --> CK["Distributed Checkpoint"]
+    CK --> MR["Model Registry"]
+    MR --> PF
+    MR --> DC
+    CP["Kubernetes / Ray / Slurm"] -.-> GPU
+    CP -.-> PF
+    CP -.-> DC
+    ET["etcd / Metadata"] -.-> CP
+```
+
+```
+Application
+Chat API、模型管理、多租户
+
+Serving & Training
+vLLM、SGLang、PyTorch、DeepSpeed
+
+Distributed Runtime
+Ray、NCCL、MPI
+
+Resource Orchestration
+Kubernetes、Slurm、Kueue
+
+OS & Driver
+Linux、CUDA Driver、RDMA
+
+Hardware
+GPU、HBM、NVLink、InfiniBand
+```
+
+单机单 GPU：能够运行模型
+
+| 引入知识                  | 工程技术       |
+| ------------------------- | -------------- |
+| GPU Architecture          | SM、Warp       |
+| GPU Memory Hierarchy      | HBM、SRAM      |
+| Parallel Computing        | CUDA           |
+| Tensor Computation        | PyTorch        |
+| Matrix Multiplication     | cuBLAS         |
+| Automatic Differentiation | Autograd       |
+| Compute / Memory Bound    | Roofline Model |
+
+此时主要是并行计算问题，还没有复杂的跨机器通信
+
+
+
+多 GPU 数据并行：单 GPU 训练速度太慢
+
+| 引入知识                 | 工程技术                 |
+| ------------------------ | ------------------------ |
+| Data Parallelism         | PyTorch DDP              |
+| Collective Communication | NCCL                     |
+| AllReduce                | Gradient Synchronization |
+| Synchronization Barrier  | 同步训练                 |
+| Straggler                | 慢 Worker 分析           |
+| Communication Overlap    | Gradient Bucketing       |
+
+传统分布式系统中的复制、数据分片和同步机制开始进入 AI 训练
+
+
+
+模型并行：模型已经无法放入单张 GPU
+
+| 引入知识                 | 工程技术         |
+| ------------------------ | ---------------- |
+| Tensor Parallelism       | Megatron-LM      |
+| Pipeline Parallelism     | GPipe、PipeDream |
+| Parameter Sharding       | FSDP             |
+| Optimizer State Sharding | ZeRO             |
+| AllGather、ReduceScatter | NCCL             |
+| Expert Parallelism       | MoE、DeepEP      |
+| Activation Checkpointing | PyTorch          |
+| Mixed Precision          | BF16、FP16、FP8  |
+
+这里的核心问题与数据库 Sharding 有一定相似性，但分片对象变成了模型参数、张量、梯度和优化器状态
+
+
+
+跨机器训练：单台服务器的 GPU 数量不够
+
+| 引入知识                 | 工程技术                 |
+| ------------------------ | ------------------------ |
+| GPU Interconnect         | NVLink、NVSwitch         |
+| RDMA                     | InfiniBand、RoCE         |
+| Zero-copy / DMA          | GPUDirect RDMA           |
+| Network Topology         | Fat Tree、Rail-optimized |
+| Collective Algorithm     | Ring、Tree               |
+| Bandwidth / Latency      | NCCL Benchmark           |
+| Data Locality            | Topology-aware Placement |
+| Communication Bottleneck | Nsight、Profiling        |
+
+性能瓶颈从单 GPU 算力扩展到了 GPU 之间的数据传输
+
+
+
+训练平台化：如何管理几千张 GPU
+
+> 技术演进：Slurm → Borg → Kubernetes → Ray
+
+| 引入知识                   | 工程技术              |
+| -------------------------- | --------------------- |
+| Distributed Scheduling     | Kubernetes、Slurm     |
+| Gang Scheduling            | Volcano               |
+| Resource Quota             | Kueue                 |
+| Bin Packing                | GPU Scheduler         |
+| Priority、Preemption       | 批任务调度            |
+| Distributed Task Execution | Ray                   |
+| Resource Isolation         | cgroups、Container    |
+| GPU Resource Management    | NVIDIA GPU Operator   |
+| Control Plane              | Kubernetes API Server |
+| Consensus                  | etcd、Raft            |
+
+AI Infra 与传统云原生基础设施在这一阶段正式汇合
+
+
+
+训练容错：训练几天后某台机器宕机
+
+| 引入知识               | 工程技术            |
+| ---------------------- | ------------------- |
+| Distributed Checkpoint | PyTorch DCP         |
+| Failure Detection      | Heartbeat           |
+| Crash Recovery         | Checkpoint Resume   |
+| Elastic Training       | TorchElastic        |
+| Distributed Storage    | S3、Lustre、Ceph    |
+| Metadata Consistency   | Checkpoint Manifest |
+| Straggler Mitigation   | Worker Monitoring   |
+| RPO / RTO              | 恢复策略            |
+
+训练 Checkpoint 与传统分布式快照都涉及一致状态的保存和恢复
+
+
+
+模型在线服务：训练完成后如何对外提供 API
+
+| 引入知识           | 工程技术                 |
+| ------------------ | ------------------------ |
+| REST、HTTP、RPC    | FastAPI、gRPC            |
+| Streaming Response | SSE                      |
+| Model Serving      | vLLM、Triton Server      |
+| Load Balancing     | Model Router             |
+| Service Discovery  | Kubernetes Service       |
+| Model Replication  | 多推理实例               |
+| Autoscaling        | KEDA、Ray Serve          |
+| Multi-tenancy      | Quota、Admission Control |
+
+这一阶段与传统后端的服务部署高度相似
+
+
+
+推理引擎优化：GPU 利用率低，显存不足
+
+| 引入知识             | 工程技术            |
+| -------------------- | ------------------- |
+| Prefill / Decode     | LLM Runtime         |
+| Continuous Batching  | vLLM、Orca          |
+| KV Cache             | Transformer Runtime |
+| Paging               | PagedAttention      |
+| Prefix Caching       | SGLang、vLLM        |
+| Chunked Prefill      | Sarathi-Serve       |
+| Speculative Decoding | 推理加速            |
+| Quantization         | AWQ、GPTQ、FP8      |
+| Attention Kernel     | FlashAttention      |
+
+传统操作系统的内存管理、任务调度、缓存思想在 GPU Runtime 中再次出现
+
+
+
+分布式推理：单体推理引擎无法同时满足吞吐与延迟
+
+| 入知识                        | 工程技术              |
+| ----------------------------- | --------------------- |
+| Prefill/Decode Disaggregation | DistServe             |
+| Distributed KV Cache          | Mooncake、LMCache     |
+| High-speed Data Transfer      | RDMA、NIXL            |
+| Cache-aware Routing           | Dynamo                |
+| Independent Scaling           | Prefill / Decode Pool |
+| Distributed Scheduling        | Ray、Serving Runtime  |
+| Load Balancing                | Token-aware Routing   |
+| Resource Disaggregation       | GPU Resource Pools    |
+
+分布式缓存、数据局部性、服务解耦、负载均衡等传统技术再次被组合
+
+
+
+生产级 AI 平台：优化稳定性、性能与成本
+
+| 引入知识             | 工程技术          |
+| -------------------- | ----------------- |
+| TTFT、TPOT、ITL      | 推理延迟监控      |
+| Throughput、Goodput  | Serving Benchmark |
+| GPU Utilization      | DCGM Exporter     |
+| GPU Profiling        | Nsight Systems    |
+| Metrics、Tracing     | Prometheus、OTel  |
+| Admission Control    | Token Budget      |
+| Backpressure         | Request Queue     |
+| Rate Limiting        | 用户 Token 配额   |
+| Fault Tolerance      | Worker Recovery   |
+| SLO-aware Scheduling | 延迟约束调度      |
+| Capacity Planning    | GPU 容量规划      |
+| Cost Optimization    | Cost per Token    |
+
+最终目标不再是让模型能够运行，而是在满足服务质量约束的情况下，最大化 GPU 有效产出
+
+
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant G as LLM Gateway
+    participant R as Model Router
+    participant S as Scheduler
+    participant P as Prefill Worker
+    participant K as KV Cache
+    participant D as Decode Worker
+
+    U->>G: 提交 Prompt
+    Note over G: 鉴权 / 限流 / Token配额
+    G->>R: 选择模型与实例
+    R->>S: 提交推理请求
+    Note over S: Admission Control / Batching
+    S->>P: 执行 Prefill
+    Note over P: GPU / CUDA / Attention / TP
+    P->>K: 写入 KV Cache
+    K->>D: 传输 KV Cache
+    Note over K,D: RDMA / 网络带宽 / 数据局部性
+    loop Autoregressive Decoding
+        D->>D: Continuous Batching
+        D->>D: 生成 Token
+        D-->>G: 返回 Token
+        G-->>U: SSE 流式输出
+    end
+```
+
+
+
+| 根本问题     | 电商 Backend               | LLM AI Infra               |
+| ------------ | -------------------------- | -------------------------- |
+| 单机性能不足 | 应用水平扩容               | 多 GPU、模型副本           |
+| 单机容量不足 | 数据库 Sharding            | 模型参数 Sharding          |
+| 多机数据同步 | Replication                | Gradient Synchronization   |
+| 请求分发     | Nginx                      | Model Router               |
+| 热点资源     | Redis Hot Key              | 热门模型、热门 Prefix      |
+| 缓存管理     | Redis Cache                | KV Cache                   |
+| 内存管理     | OS Virtual Memory          | PagedAttention             |
+| 并发执行     | Thread Pool                | Continuous Batching        |
+| 任务拆分     | Microservices              | Model Parallelism          |
+| 流水线执行   | 数据处理 Pipeline          | Pipeline Parallelism       |
+| 网络通信     | gRPC、TCP                  | NCCL、RDMA                 |
+| 数据局部性   | Shard-aware Routing        | KV-aware Routing           |
+| 资源调度     | Kubernetes                 | GPU Scheduler              |
+| 资源碎片     | CPU / Memory Fragmentation | GPU / HBM Fragmentation    |
+| 持久化       | WAL、Snapshot              | Training Checkpoint        |
+| 故障恢复     | Replica Failover           | Worker Restart、Resume     |
+| 元数据协调   | etcd、ZooKeeper            | etcd、集群控制面           |
+| 数据存储     | MySQL、S3                  | Dataset、Model、Checkpoint |
+| 任务积压     | Kafka Lag                  | Inference Queue            |
+| 流量过载     | Rate Limiting              | Admission Control          |
+| 服务隔离     | Bulkhead                   | GPU Resource Isolation     |
+| 性能优化     | QPS、P99                   | Tokens/s、TTFT、TPOT       |
+| 服务质量     | SLO                        | Inference SLO              |
+| 成本优化     | Cost per Request           | Cost per Token             |
+
+
+
+```
+Backend
+电商交易系统
+
+微服务架构
+
+Redis / Kafka
+
+MySQL / TiDB
+
+Flink / Elasticsearch
+
+
+
+AI Infra
+LLM 训练推理平台
+
+Distributed Serving
+
+vLLM / SGLang
+
+PyTorch / DeepSpeed
+
+CUDA / NCCL
+
+
+
+
+
+共同工程基础设施
+Kubernetes
+
+
+Docker
+
+
+etcd
+
+
+RPC
+
+
+Object Storage
+
+
+Observability
+
+
+Load Balancing
+
+
+Resource Scheduling
+
+
+
+
+
+分布式核心理论
+Consistency
+
+
+Consensus
+
+
+Replication
+
+
+Partitioning
+
+
+Fault Tolerance
+
+
+Coordination
+
+
+Scheduling
+
+
+Communication
+
+
+
+
+
+计算机科学基础
+OS · Network · Concurrency · Memory · I/O · Hardware
+```
+

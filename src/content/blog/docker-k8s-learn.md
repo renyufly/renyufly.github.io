@@ -34,7 +34,7 @@ comments: false
 
 
 
-#### 3 层：二次开发与自定义控制器（AI 平台/调度方向高级要求）
+3 层：二次开发与自定义控制器（AI 平台/调度方向高级要求）
 
 能够针对业务痛点扩展 K8s API、定制调度算法或开发自动化运维组件——这就直接进入了“Go 云原生 K8s 开发”的领域。
 
@@ -154,3 +154,656 @@ Go 云原生 K8s 开发：因为 Kubernetes 及其整个云原生生态（Docker
 | **1. 云原生 AI Infra** | **必须精通**（重度依赖）         | **高度需要（核心职责）**                                 | 工作就是**改造 K8s 底座**，让它能高效管理成千上万张 GPU、高速网络和存储。 |
 | **2. 算力调度**        | **必须精通**（尤其是调度器模块） | **高度需要（核心职责）**                                 | 你需要**修改或扩展 K8s 调度器插件**（如 Volcano / Kueue），编写自定义抢占与拓扑分配逻辑。 |
 | **3. AI 平台开发**     | **需要熟练使用与排障**（调用层） | **一般不需要**（少数核心平台组才需要）                   | 你的**核心是写业务逻辑**、控制面 API 和前端界面，底层 K8s 对你而言主要是一个“通过 API 调用的资源池”。 |
+
+
+
+## CICD
+
+> 项目：**Cloud-Native AI Inference Service with GitOps CI/CD**
+
+| 概念 | 英文全称               | 核心目的                               |
+| ---- | ---------------------- | -------------------------------------- |
+| CI   | Continuous Integration | 持续集成，尽早发现代码问题             |
+| CD   | Continuous Delivery    | 持续交付，保证软件随时可以发布         |
+| CD   | Continuous Deployment  | 持续部署，通过检查后自动发布到生产环境 |
+
+**核心价值是将人工操作转变为可重复、可追踪、可验证的工程流程。**
+
+> 假设开发了一个 FastAPI 后端服务，修改了一个 API 接口：
+>
+> 没有 CI/CD 时，你需要手动测试、构建镜像、登录服务器、更新服务、检查日志。
+>
+> 有 CI/CD 时，你只需要提交代码，剩下的流程就可以由 Pipeline 自动完成，并按照预先定义的发布策略上线
+
+- **CI 主要解决代码如何变成经过验证的、可交付的制品；**
+- **CD 主要解决如何将这个制品可靠地运行在目标环境中。**
+
+> 容器化项目中，**Container Registry（镜像仓库）就是 CI 和 CD 之间非常直观的交接点**：
+>
+> CI 的输入是源代码，输出是经过验证的 Docker Image。
+>
+> CD 的输入是 Docker Image 和部署配置，输出是正在目标环境中运行、经过验证的服务。
+>
+> | CI           | CD                      |                               |
+> | ------------ | ----------------------- | ----------------------------- |
+> | 面向对象     | Source Code             | Artifact & Environment        |
+> | 输入         | Git Commit              | Docker Image、部署配置        |
+> | 输出         | 可交付制品              | 正常运行的服务                |
+> | 核心问题     | 代码是否正确？          | 服务能否安全上线？            |
+> | 失败表现     | 测试失败、编译失败      | Pod 启动失败、服务异常        |
+> | 常见工具     | GitHub Actions、Jenkins | Argo CD、Helm、GitHub Actions |
+> | 主要工作环境 | CI Runner               | Kubernetes / 服务器           |
+
+
+
+**CI：持续集成**
+
+| 术语                | 含义                             |
+| ------------------- | -------------------------------- |
+| Pipeline / Workflow | 完整的自动化工作流               |
+| Trigger             | 触发条件，例如 push、PR、tag     |
+| Stage               | 一个逻辑阶段，例如测试、构建     |
+| Job                 | 一组需要执行的任务               |
+| Step                | Job 内的具体操作                 |
+| Runner / Agent      | 实际执行任务的计算资源           |
+| Artifact            | 构建产生的制品，例如二进制、镜像 |
+| Cache               | 用于加速后续任务的缓存           |
+
+```
+Git Push / Pull Request
+↓
+Lint代码规范 ; Test单元测试  ; Scan安全检查
+↓
+Integration Test: 数据库、Redis、API 等集成测试
+↓
+Docker Build
+↓
+Push to Registry: 生成可部署的版本化镜像
+```
+
+- 一些独立的 Job 可以并行执行，以缩短 Pipeline 的运行时间
+
+```sh
+# 项目结构
+app/   #业务代码
+tests/  #自动化测试
+Dockerfile  #定义如何构建镜像
+.dockerignore  # 控制构建上下文
+.github/workflows/ci.yml  #定义 CI 自动化流程  # CI Pipeline
+```
+
+- CI 系统会自动执行：`pytest tests/`
+- Dockerfile 定义如何将源代码、依赖和运行环境打包成一个可交付的镜像。
+
+
+
+**GitHub Actions**:
+
+> GitHub Actions 并不是直接在你的本地电脑上运行这些命令，而是在 Runner 上运行。
+>
+> Runner 可以是 GitHub 提供的虚拟机、公司自己的服务器、Kubernetes 中的临时 Pod，甚至是带有 NVIDIA GPU 的计算节点。
+
+- CI 和 CD 可以写在同一个 GitHub Actions Workflow 中，也可以完全由不同系统负责。
+- **CI/CD 是职责划分，不是工具划分。**
+
+```yaml
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest tests/
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t backend:${{ github.sha }} .
+```
+
+- `on`：定义什么时候触发 Pipeline。
+- `runs-on`：定义在哪种 Runner 上执行。
+- `needs: test`：测试成功后才允许执行构建。
+- `github.sha`：使用 Git Commit SHA 标识镜像版本。
+- `pytest`：如果测试返回非零退出码，Job 就会失败。
+
+**CI 如何提高效率**:
+
+| 优化方式             | 原理                               |
+| -------------------- | ---------------------------------- |
+| Dependency Cache     | 缓存 pip、npm、Maven 等依赖        |
+| Docker Layer Cache   | 重用未发生变化的镜像层             |
+| Parallel Jobs        | 并行执行独立任务                   |
+| Path Filtering       | Monorepo 中只构建发生变化的服务    |
+| Fail Fast            | 尽早执行耗时短、容易发现问题的检查 |
+| Cancel Outdated Runs | 取消同一分支上过时的 CI 任务       |
+| Self-hosted Runner   | 使用自定义计算资源，例如 GPU 节点  |
+
+
+
+**Artifact：连接 CI 和 CD 的关键**
+
+- **Build Once, Deploy Many**：不同环境使用相同镜像，环境配置在运行时注入
+
+- **Docker 镜像版本管理**：
+
+  ```
+  backend:v1.2.3
+  backend:a8f92c1
+  backend@sha256:...
+  ```
+
+Artifact 是需要保存、交付、追踪的构建产物。
+
+Cache 是为了加快构建速度而保存的中间数据，即使 Cache 丢失，Pipeline 也应该能够正常运行。
+
+
+
+**CD：将应用部署到 Kubernetes**
+
+```sh
+# 项目结构
+deployment.yaml # 运行什么镜像、多少副本、资源需求
+service.yaml  # 如何访问 Pod
+ingress.yaml  # 如何接入外部流量
+configmap.yaml  # 运行时配置
+values-staging.yaml  # 测试环境参数
+values-prod.yaml  # 生产环境参数
+application.yaml  # Argo CD 应用配置
+```
+
+Deployment 定义的是：**这个应用如何被运行**
+
+```yaml
+# deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: registry.example.com/backend:a8f92c1
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+```
+
+```sh
+kubectl apply -f deployment.yaml
+# 查看部署状态
+kubectl rollout status deployment/backend
+# 回滚
+kubectl rollout undo deployment/backend
+```
+
+- **kubectl apply 成功，不代表应用已经成功上线。**
+
+  它只说明 Kubernetes API 接受了资源配置。你还需要检查 Pod 是否启动、镜像是否成功拉取、Readiness Probe 是否通过，以及实际业务请求是否正常
+
+**Kubernetes 三种健康检查**：
+
+| Probe           | 检查目的         | 失败后的行为                    |
+| --------------- | ---------------- | ------------------------------- |
+| Startup Probe   | 应用是否完成启动 | 连续失败达到阈值后重启容器      |
+| Readiness Probe | 是否可以接收流量 | 从 Service 的就绪流量端点中移除 |
+| Liveness Probe  | 应用是否需要重启 | 连续失败达到阈值后重启容器      |
+
+
+
+**部署策略**：
+
+- **Rolling Update（滚动更新）**：逐步替换旧版本 Pod，新旧版本在更新期间同时运行。Kubernetes Deployment 原生支持。
+- **Blue-Green Deployment（蓝绿部署）**：同时维护两套环境，验证新环境后切换全部流量。回滚较快，但需要额外资源。
+- **Canary Deployment（金丝雀 / 灰度 部署）**：先将少量真实流量分配给新版本，观察指标，确认稳定后逐步扩大流量。
+
+| 特性       | Rolling        | Blue-Green       | Canary               |
+| ---------- | -------------- | ---------------- | -------------------- |
+| 额外资源   | 较少           | 较多             | 取决于规模           |
+| 发布方式   | 逐步替换       | 整体切换         | 逐步放量             |
+| 风险控制   | 中等           | 中等             | 较强                 |
+| 回滚方式   | 重新滚动更新   | 切回旧环境       | 流量切回旧版本       |
+| 实现复杂度 | 低             | 中               | 高                   |
+| 常见工具   | K8s Deployment | Service / Router | Argo Rollouts、Istio |
+
+
+
+**GitOps：现代 Kubernetes CD 的核心**
+
+> GitOps 并不是 CI/CD 之外的一个独立阶段，而是**一种以 Git 为期望状态来源、通过自动化协调机制管理系统部署和运行配置的工程方法。**
+>
+> 主要改变的是 CD 的实现方式。
+
+- 传统 Push-based CD：CI 系统直接连接 Kubernetes 集群并执行部署命令
+
+- ```
+  Git Repo → CI/CD Runner → K8s Cluster
+  ```
+
+  方式简单直接，但 CI 系统需要持有集群访问权限，而且如果有人手动修改集群状态，普通 Pipeline 不一定能够自动发现和修复
+
+- **Pull-based GitOps**：将 Git 仓库作为期望状态的来源，由集群侧的 Controller 持续进行状态协调。
+
+**Desired State（期望状态）**：Git 中声明应该运行什么版本、多少个副本、需要哪些资源。
+
+**Actual State（实际状态）**：Kubernetes 集群当前实际运行的状态。
+
+Reconciliation Loop（协调循环）：Argo CD 持续比较这两种状态，如果发现不一致，会标记为 OutOfSync；启用相应自动同步及自愈配置后，可以自动将集群恢复到 Git 声明的状态。
+
+| 特性            | 工程价值                             |
+| --------------- | ------------------------------------ |
+| Declarative     | 声明期望结果，而非手动执行一系列操作 |
+| Version Control | 所有部署配置都有版本记录             |
+| Auditability    | 可以追踪谁在什么时候修改了什么       |
+| Drift Detection | 发现实际状态与期望状态的偏差         |
+| Self-healing    | 自动修复受管理资源的配置偏差         |
+| Rollback        | 通过 Git Revert 恢复期望版本         |
+
+
+
+### 生产级 CI/CD 问题注意
+
+**1. Secrets Management**
+
+不能将以下信息直接提交到 Git：
+
+- 数据库密码、API Key。
+- Kubernetes 访问凭证。
+- 云平台 Access Key。
+- Container Registry 密码。
+- 模型仓库访问 Token。
+
+常见解决方案包括 GitHub Actions Secrets、HashiCorp Vault、External Secrets Operator、云平台 Secret Manager。
+
+更进一步，可以通过 OIDC 和 Workload Identity 获取短期凭证，避免在 CI 系统中保存长期云访问密钥。
+
+- Kubernetes Secret 中的 Base64 编码并不等于加密。
+
+**2. Supply Chain Security（软件供应链安全）**
+
+CI/CD 本身也是一个攻击面。
+
+| 工具或概念        | 作用                         |
+| ----------------- | ---------------------------- |
+| Trivy             | 镜像、依赖及配置漏洞扫描     |
+| SBOM              | 软件物料清单                 |
+| Cosign            | 制品签名与验证               |
+| SLSA              | 软件供应链安全框架           |
+| RBAC              | 最小权限访问控制             |
+| Branch Protection | 防止未审核代码直接进入主分支 |
+
+**3. Observability（可观测性）**
+
+部署成功不能仅通过 Pod Running 判断。
+
+还需要监控：
+
+- Latency：P95 / P99  （请求尾部延迟）
+- Errors：5xx Rate   （服务错误率）
+- Traffic：RPS / QPS   （请求吞吐量）
+- Saturation：CPU / GPU  （资源饱和程度）
+
+这四类指标对应常见的 Four Golden Signals。
+
+常见技术栈是 Prometheus + Grafana + OpenTelemetry。
+
+**4. 自动回滚**
+
+当错误率持续超过设定阈值，发布控制器可以停止放量，并将流量切回稳定版本。
+
+- Kubernetes Deployment 默认不会因为业务错误率升高而自动回滚。你需要 Argo Rollouts 等发布控制器或额外的监控与自动化机制实现。
+
+**5. 数据库迁移与回滚**
+
+假设新版本删除了数据库中的某个字段，而旧版本仍然依赖该字段。
+
+即使你成功回滚了 Docker 镜像，旧版本也可能无法正常运行。
+
+因此数据库变更应该尽可能使用 **Expand-Contract Pattern**：
+
+1. 增加新字段，**保留旧字段**。
+2. 部署兼容新旧 Schema 的应用。
+3. 迁移历史数据。
+4. 将读写逻辑切换到新字段。
+5. **确认旧版本不再需要后，再删除旧字段**。
+
+
+
+### **AI Infra**-CICD
+
+| 维度     | 普通后端             | AI Infra                        |
+| -------- | -------------------- | ------------------------------- |
+| 交付对象 | 应用镜像             | 镜像、模型权重、Tokenizer、配置 |
+| 运行资源 | CPU、Memory          | GPU、VRAM、CPU、Memory          |
+| 测试内容 | 功能正确性           | 功能、模型质量、性能            |
+| 启动过程 | 通常较短             | 模型加载可能较慢                |
+| 版本管理 | 代码与镜像           | 代码、镜像、模型、数据等        |
+| 发布指标 | QPS、Latency、Errors | TTFT、TPOT、Tokens/s、显存等    |
+| 回滚对象 | 应用版本             | 应用及兼容的模型版本            |
+
+对于大型模型，推荐将模型权重和 Serving Image 分开管理。
+
+- Serving Image 负责 Python、CUDA 相关用户态库、推理框架和业务逻辑。
+- 模型权重可以存放在 Hugging Face Hub、S3、Model Registry 或共享存储中。
+
+避免每次修改业务代码时都重新构建、上传几十 GB 的模型镜像。
+
+但需要处理模型下载、缓存、版本一致性和冷启动问题。
+
+**GPU CI  设计**
+
+分层测试策略；避免每次 Pull Request 都运行完整的大模型推理测试。
+
+| 触发条件      | 执行测试                     | 计算资源     |
+| ------------- | ---------------------------- | ------------ |
+| 每次 PR       | Lint、Unit Test、Mock Test   | CPU          |
+| 合并到 main   | 小模型推理、GPU 兼容性测试   | 少量 GPU     |
+| Nightly Build | 完整模型评估、性能基准       | GPU 集群     |
+| Release       | 完整回归、压力测试、发布验证 | 生产相似环境 |
+
+**AI 推理服务的发布指标**
+
+| 指标            | 含义                                                 |
+| --------------- | ---------------------------------------------------- |
+| TTFT            | Time to First Token，首 Token 延迟                   |
+| TPOT            | Time per Output Token，输出 Token 的平均生成时间间隔 |
+| E2E Latency     | 完整请求端到端延迟                                   |
+| Throughput      | 单位时间处理的请求或 Token 数量                      |
+| GPU Utilization | GPU 利用率                                           |
+| GPU Memory      | GPU 显存使用量                                       |
+| KV Cache Usage  | KV Cache 使用情况                                    |
+| Model Quality   | 模型输出质量                                         |
+
+
+
+### **常见 CI/CD 工具**
+
+GitHub Actions：CI/CD Workflow，与 GitHub 仓库集成。
+
+Jenkins：高度可定制的自动化服务器，传统企业环境常见。
+
+GitLab CI/CD：集成代码管理、Pipeline 和制品管理。
+
+Argo CD：Kubernetes 声明式 GitOps 持续交付。
+
+Helm：Kubernetes 应用打包、模板化配置和版本管理。
+
+Tekton：Kubernetes 原生 Pipeline 框架。
+
+
+
+## MLOps
+
+MLOps（Machine Learning Operations）：**将 DevOps 的工程思想扩展到机器学习系统的完整生命周期。**
+
+- 普通软件系统主要管理代码、依赖、制品和运行环境。
+- 机器学习系统除此之外，还要管理数据、训练过程、模型权重、模型评估以及上线后的模型表现。
+
+MLOps 是一整套工程实践。
+
+| 管理对象   | 典型工具                                |
+| ---------- | --------------------------------------- |
+| 源代码版本 | Git                                     |
+| 数据版本   | DVC、对象存储版本管理                   |
+| 实验记录   | MLflow、Weights & Biases                |
+| 训练任务   | Kubeflow、Ray、Kubernetes Jobs          |
+| 工作流编排 | Airflow、Argo Workflows                 |
+| 模型版本   | MLflow Model Registry、Hugging Face Hub |
+| 推理部署   | KServe、vLLM、Triton                    |
+| 持续交付   | Argo CD、GitHub Actions                 |
+| 运行监控   | Prometheus、Grafana                     |
+| 模型评估   | 自定义 Evaluation Pipeline              |
+
+MLOps 比传统 DevOps 多了一个常见概念：CT（Continuous Training）：自动触发模型训练、模型评估、模型注册，生成新的候选模型版本。
+
+- 如果公司只部署第三方预训练模型，没有自己的训练流程，那么主要关注 CI、CD 和模型推理基础设施即可
+
+
+
+
+
+
+
+
+
+
+
+## **Dockerfile**
+
+**Dockerfile 是一个描述如何构建 Docker Image（镜像）的文本文件。**
+
+| 概念          | 本质                         |
+| ------------- | ---------------------------- |
+| Dockerfile    | 如何构建镜像                 |
+| Image         | 静态的、分层的应用及运行环境 |
+| Container     | 镜像的运行实例               |
+| Registry      | 存储和分发镜像的仓库         |
+| Docker Engine | 构建和运行容器的引擎         |
+
+- 一个 Dockerfile 可以构建出一个镜像，一个镜像可以启动多个容器
+
+```dockerfile
+FROM python:3.12-slim  # 选择基础镜像
+
+WORKDIR /app  # 设置工作目录 (后续 RUN、CMD 等指令执行位置)
+
+COPY requirements.txt .  # 复制到镜像的 /app 目录
+
+RUN pip install --no-cache-dir -r requirements.txt
+ 
+COPY app/ ./app/  # 本地应用代码复制到镜像的 /app/app/ 目录
+
+EXPOSE 8000  # 声明服务端口
+# 当容器启动时，默认执行 uvicorn，启动 FastAPI 服务
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+
+
+```sh
+docker build -t my-backend:v1 .
+```
+
+- `docker build`：构建镜像。
+- `-t`：指定镜像名称和 Tag。
+- `my-backend:v1`：镜像名称为 my-backend，版本为 v1。
+- `.`：指定当前目录为 Build Context（构建上下文）
+
+```
+docker images
+
+docker run -d \
+  --name backend \
+  -p 8080:8000 \
+  my-backend:v1
+  
+  curl http://localhost:8080
+```
+
+- -p 8080:8000 表示宿主机端口 8080 映射到容器端口 8000
+
+
+
+**常见指令：**
+
+| 指令          | 作用                   | 执行时机        |
+| ------------- | ---------------------- | --------------- |
+| `FROM`        | 指定基础镜像           | Build           |
+| `WORKDIR`     | 设置工作目录           | Build / Runtime |
+| `COPY`        | 复制文件               | Build           |
+| `ADD`         | 复制文件，支持额外功能 | Build           |
+| `RUN`         | 执行构建命令           | Build           |
+| `ENV`         | 设置环境变量           | Build / Runtime |
+| `ARG`         | 定义构建参数           | Build           |
+| `EXPOSE`      | 声明容器端口           | 镜像元数据      |
+| `CMD`         | 定义默认启动命令或参数 | Runtime         |
+| `ENTRYPOINT`  | 定义容器入口程序       | Runtime         |
+| `USER`        | 指定执行用户           | Build / Runtime |
+| `VOLUME`      | 声明数据卷挂载点       | Runtime         |
+| `HEALTHCHECK` | 定义容器健康检查       | Runtime         |
+
+RUN
+在构建镜像时执行。（操作发生在 `docker build` 阶段，其文件系统修改会被保存到镜像中）
+
+CMD
+定义容器启动时默认执行的命令
+
+- CMD 可以被 `docker run` 后面的命令覆盖
+
+ENTRYPOINT
+定义容器的主要入口程序
+
+
+
+**Docker Image Layer（镜像分层机制）**
+
+Docker 镜像不是一个简单的大文件，而是由多个只读文件系统层和镜像配置组成。
+
+容器启动后，Docker 会在只读镜像层之上添加一个可写层。
+
+当容器修改底层文件时，常见的 OverlayFS 存储机制会将需要修改的文件复制到上层，再进行修改。这就是 **Copy-on-Write（写时复制）** 的典型应用。
+
+因此：
+
+- 多个容器可以共享相同的只读镜像层。
+- 每个容器拥有独立的可写层。
+- 修改容器内的文件不会直接修改原始镜像。
+- 删除容器后，其可写层通常也会被删除。
+
+如果需要持久化数据，应当使用 Volume、Bind Mount，或者 Kubernetes 中的 PersistentVolume。
+
+Docker Image 中通常没有独立的 Linux Kernel。Linux 容器共享宿主机（或承载容器的虚拟机）的内核，这也是容器比传统虚拟机轻量的重要原因。
+
+
+
+**Docker Build Cache（构建缓存）**
+
+ Dockerfile 要先复制 requirements.txt，再复制业务代码
+
+- 只要 requirements.txt 没有发生变化，就可以复用之前安装依赖的构建结果
+
+核心原则：
+
+**将不经常变化、构建耗时较长的指令放在前面，将经常变化的业务代码放在后面。**
+
+
+
+**Multi-stage Build（多阶段构建）**
+
+编译 Go 程序需要 Go Compiler，但运行编译好的二进制文件并不一定需要 Compiler。
+
+如果将所有编译工具都保留在最终镜像中，就会浪费空间，也会扩大安全攻击面。
+
+- 普通构建：最终镜像包含 Go 编译器、源代码、构建依赖和二进制程序。
+
+- **多阶段构建**：
+
+  ```
+  # Stage 1: Build
+  FROM golang:1.24 AS builder
+  
+  WORKDIR /src
+  
+  COPY go.mod go.sum ./
+  RUN go mod download
+  
+  COPY . .
+  
+  RUN CGO_ENABLED=0 go build -o /server .
+  
+  # Stage 2: Runtime
+  FROM alpine:3.22
+  
+  WORKDIR /app
+  
+  COPY --from=builder /server ./server
+  
+  CMD ["./server"]
+  ```
+
+  - 两个 FROM，分别代表两个构建阶段
+  - 只将运行所需的制品从 Builder Stage 复制到 Runtime Stage
+
+多阶段构建的好处是减少镜像大小、减少不必要的运行依赖、加快镜像传输，并降低安全攻击面。
+
+
+
+一个基于 CUDA 的示意 Dockerfile：
+
+```
+FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+
+WORKDIR /app
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    python3 python3-pip && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+
+RUN pip3 install --no-cache-dir \
+    -r requirements.txt
+
+COPY app/ ./app/
+
+CMD ["python3", "app/main.py"]
+```
+
+
+
+**GPU 容器是如何访问 GPU**
+
+宿主机通常负责安装 NVIDIA Driver 和 NVIDIA Container Toolkit；镜像负责提供应用、CUDA 相关用户态运行库及推理框架。容器运行时将所需的 GPU 设备和驱动相关组件暴露给容器。
+
+- **Dockerfile 本身并不会给容器分配 GPU**
+
+- GPU 分配属于运行时资源配置。
+
+  Docker 中通过 `--gpus`，Kubernetes 中通常通过 NVIDIA Device Plugin 等机制暴露 GPU 资源，再在 Pod 中声明：
+
+  ```
+  resources:
+    limits:
+      nvidia.com/gpu: 1
+  ```
+
+对于大型模型，通常倾向于将模型权重与镜像分开管理。但也需要解决模型版本一致性、下载速度、冷启动和缓存问题。
