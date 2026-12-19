@@ -23,6 +23,11 @@ comments: false
 
 4. 开始 Mini-vLLM 项目
 
+> 基础的话，模型的并行方法要非常熟悉，TP，DP， EP,CP，FSDP。
+> 模型结构方面，尤其是对attention层的各种改进,可以看下ds，glm等机构出的最新论文/博客。其他内容包括online softmax，flash attention等。还有低比特量化。
+> cuda坑非常深，需要花很多时间，稍微看看就行了，到了能看懂online softmax实现的程度就行。
+> 最后非常建议先把斯坦福的cs336啃一遍，尤其是作业要自己手撕一遍。平时也可以多看看Al infra岗的面经。
+
 
 
 ## **Prefill**

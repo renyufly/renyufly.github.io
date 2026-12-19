@@ -522,6 +522,13 @@ Python：FastAPI、Django
 
 **负载均衡（Load Balancing）** 是一种将网络访问流量或计算任务分摊到多个操作单元（如服务器集群、网络节点）的技术。
 
+| 设计维度   | 核心问题                   | 常见方案                             |
+| ---------- | -------------------------- | ------------------------------------ |
+| 部署位置   | 在哪里进行负载均衡？       | DNS、服务端、客户端                  |
+| 网络层级   | 根据什么信息转发？         | L4、L7                               |
+| 调度算法   | 如何选择目标服务器？       | Round Robin、Least Connections、Hash |
+| 高可用架构 | 负载均衡器自身宕机怎么办？ | Active-Passive、Active-Active        |
+
 常用的分配策略包括：
 
 - **轮询**：依次分给每台服务器。
@@ -533,6 +540,962 @@ Python：FastAPI、Django
 API 网关收到请求后，通过负载均衡从同一微服务的多个实例中选择一个。网关不需要固定调用某一个实例，而是选择当前合适的实例。
 
 常见实现有 Nginx、HAProxy、LVS，以及云平台提供的负载均衡服务；在微服务系统中，也可以结合 Kubernetes Service 或服务注册与发现机制实现。
+
+
+
+ **服务端负载均衡（Server-side Load Balancing）**：客户端不需要知道后端有多少台服务器，只需要向统一入口发送请求，由负载均衡器决定将请求转发给哪台服务器。
+
+```
+Client → Load Balancer → Server 2
+```
+
+- 优点：客户端简单、集中管理、支持健康检查、方便扩容。
+- 缺点：增加一层网络转发，负载均衡器自身也需要保证高可用。
+- 常见技术：Nginx、HAProxy、Envoy、AWS ALB/NLB。
+- 适用场景：Web 应用、SaaS、REST API、微服务入口。
+
+
+
+**客户端负载均衡（Client-side Load Balancing）**：客户端自己维护或获取服务实例列表，并在本地执行负载均衡算法，不需要经过独立的负载均衡代理。
+
+```
+Service A
+    ↓
+从服务注册中心获取实例列表
+    ↓
+[B1, B2, B3]
+    ↓
+本地负载均衡算法选择 B2
+    ↓
+直接请求 B2
+```
+
+- 优点：减少中间网络跳转，避免集中式转发瓶颈。
+- 缺点：客户端复杂度增加，需要处理实例发现、健康状态、列表更新等问题。
+- 常见技术：Spring Cloud LoadBalancer、gRPC Client-side Load Balancing、Dubbo。
+- 适用场景：微服务之间的内部 RPC 调用。
+
+**DNS 负载均衡（DNS Load Balancing）**：同一个域名可以对应多个 IP 地址，DNS 根据轮询、权重、地理位置、延迟等策略返回相应的地址。
+
+- 优点：适合全球流量分配，不需要代理实际业务请求。
+- 缺点：DNS 存在 TTL 和缓存机制，故障切换不一定即时生效，无法精确控制每次 HTTP 请求。
+- 常见技术：AWS Route 53、Cloudflare DNS。
+- 适用场景：跨地域部署、全球流量调度、多数据中心容灾。
+
+
+
+| 对比维度       | L4                                                           | L7                                                           |
+| -------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| 网络层级       | 传输层                                                       | 应用层                                                       |
+| 调度粒度       | 通常是连接或流                                               | 可按 HTTP 请求                                               |
+| 转发依据       | IP、Port、协议                                               | URL、Header、Cookie                                          |
+| 理解 HTTP 内容 | 否                                                           | 是                                                           |
+| 转发开销       | 通常较低                                                     | 通常较高                                                     |
+| 路由灵活性     | 较低                                                         | 较高                                                         |
+| WebSocket      | 支持 TCP 透传                                                | 支持协议升级转发                                             |
+| 典型场景       | 数据库、TCP 服务                                             | Web、API、微服务                                             |
+| 特点           | 不关心请求是 `/api/users` 还是 `/api/orders`，主要负责将网络连接或数据流分配给后端实例 | 除了选择不同服务，还可以在每个服务的实例之间继续进行负载均衡 |
+| 常见技术       | LVS、AWS NLB、HAProxy TCP Mode                               | Nginx、AWS ALB、Envoy、HAProxy HTTP Mode                     |
+
+- 对于普通 Web 应用、全栈项目、AI SaaS 系统，通常优先考虑 L7 负载均衡。
+
+
+
+### **调度算法（Load Balancing Algorithm）：**
+
+**1. Round Robin（轮询）**：按照顺序循环分配请求。
+
+- 适合服务器配置相近、请求处理成本相近的场景
+
+```
+Request 1 → Server A
+Request 2 → Server B
+Request 3 → Server C
+Request 4 → Server A
+Request 5 → Server B
+Request 6 → Server C
+```
+
+**2. Weighted Round Robin（加权轮询）**：根据服务器处理能力设置不同权重。
+
+- 适合不同 CPU、内存、处理能力的服务器混合部署
+
+```
+假设服务器权重为 5 : 3 : 2，共分配 100 个请求Server A
+权重 5
+50%
+
+Server B
+权重 3
+30%
+
+Server C
+权重 2
+20%
+```
+
+**3. Least Connections（最少连接数）**：优先将新请求或连接分配给当前活跃连接数最少的服务器。
+
+- 适合长连接、WebSocket、SSE、请求处理时间差异较大的系统。
+
+  但连接数少不一定代表 CPU、内存或 GPU 负载低
+
+**4.IP Hash（IP 哈希）**：根据客户端 IP 计算目标服务器
+
+```
+hash(Client IP) % ServerCount
+    ↓
+Server B
+```
+
+- 在服务器列表不变的情况下，同一个 IP 通常会被分配到同一台服务器。
+- 缺点： NAT 环境下可能有大量用户共享一个 IP，造成负载不均；普通取模算法在扩缩容时也会产生大量重新映射。
+
+**5. Consistent Hashing（一致性哈希）**：通过哈希环将请求和服务器映射到同一个哈希空间。
+
+- 一致性哈希能够减少扩缩容时的数据重新映射。实际生产中通常还需要虚拟节点（Virtual Nodes）改善分布均匀性
+- 适合分布式缓存、分片存储、需要请求亲和性的服务。
+
+**6. Least Response Time（最短响应时间）**：根据后端服务器观测到的响应延迟进行动态分配，具体实现也可能结合活跃连接数等指标。
+
+- 适合服务器性能动态变化、不同实例响应速度差异较大的场景。
+
+**7. Random / Power of Two Choices（随机选择）**：随机选择一台服务器，或者随机选择两台服务器，再从中选择负载较低的一台。
+
+后者被称为 P2C，能够以较低的调度成本获得不错的负载分布效果。
+
+
+
+| 算法                 | 适用场景               |
+| -------------------- | ---------------------- |
+| Round Robin          | 普通无状态 Web API     |
+| Weighted Round Robin | 不同性能的服务器       |
+| Least Connections    | 长连接、SSE、WebSocket |
+| IP Hash              | 简单会话亲和性         |
+| Consistent Hashing   | 分布式缓存、存储       |
+| Least Response Time  | 动态性能调度           |
+| P2C                  | 大规模服务调度         |
+
+
+
+**SPOF（Single Point of Failure，单点故障）**
+
+假设我们部署了三台后端服务器，但是只有一台负载均衡器。如果负载均衡器宕机，即使三台后端服务器全部正常，用户也无法访问系统。
+
+**1. Active-Passive（主备模式）**
+
+正常情况下，只有主负载均衡器处理流量；主节点故障后，备用节点接管虚拟 IP（VIP）。
+
+常见方案：Nginx + Keepalived + VRRP（需要网络环境支持）。
+
+优点是架构相对简单，缺点是备用节点资源利用率低，故障切换期间可能发生连接中断。
+
+```mermaid
+flowchart TD
+    C[Client] --> VIP["Virtual IP (VIP)"]
+
+    VIP --> LB1["LB 1 · Active<br/>处理流量"]
+    VIP -.-> LB2["LB 2 · Standby<br/>等待接管"]
+
+    LB1 <-. Heartbeat .-> LB2
+
+    LB1 --> S1[Server 1]
+    LB1 --> S2[Server 2]
+    LB1 --> S3[Server 3]
+
+    classDef active fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef standby fill:#f1f5f9,stroke:#94a3b8,color:#64748b
+    classDef vip fill:#dbeafe,stroke:#3b82f6,color:#1e40af
+
+    class LB1 active
+    class LB2 standby
+    class VIP vip
+```
+
+**2. Active-Active（双活或多活模式）**
+
+多个负载均衡器同时处理流量。当其中一个节点故障时，由流量调度机制将流量转移到其他健康节点。
+
+优点是资源利用率高，可以横向扩展；缺点是流量调度、故障检测和运维更加复杂，还需要预留故障后的承载容量。
+
+```mermaid
+
+flowchart TD
+    C[Clients] --> TD["Traffic Distribution<br/>DNS / ECMP / Anycast"]
+
+    TD --> LB1["LB 1 · Active"]
+    TD --> LB2["LB 2 · Active"]
+
+    LB1 --> S1[Server 1]
+    LB1 --> S2[Server 2]
+    LB1 --> S3[Server 3]
+
+    LB2 --> S1
+    LB2 --> S2
+    LB2 --> S3
+
+    classDef active fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef distribution fill:#fef3c7,stroke:#d97706,color:#92400e
+    classDef server fill:#dbeafe,stroke:#3b82f6,color:#1e40af
+
+    class LB1,LB2 active
+    class TD distribution
+    class S1,S2,S3 server
+```
+
+
+
+**单机 Session 方案在分布式环境下失效**：
+
+假设用户第一次登录时，请求被分配到 Server A，第二次请求却被分配到 Server B，认证就失败。
+
+有三种解决方案：
+
+| 解决方案       | 原理                       | 局限                     |
+| -------------- | -------------------------- | ------------------------ |
+| Sticky Session | 同一用户尽量分配到同一实例 | 实例宕机可能丢失会话     |
+| Redis Session  | 所有实例共享 Session 存储  | 增加 Redis 依赖          |
+| JWT            | 所有实例均可独立验证 Token | 即时撤销和权限更新更复杂 |
+
+现代系统通常希望实现 **Stateless Server（无状态服务器）**，让任何一台后端服务器都能够处理用户请求。
+
+Redis Session 和 JWT 都可以帮助应用服务器实现无状态化，并不是必须使用 JWT 才能实现负载均衡。
+
+
+
+
+
+### 实际应用
+
+| 实现方式               | 是否需要自己编写算法          | 典型场景                                     |
+| ---------------------- | ----------------------------- | -------------------------------------------- |
+| 使用 Nginx、HAProxy    | 不需要，编写配置即可          | Web 后端、SaaS                               |
+| 使用云厂商 ALB、NLB    | 不需要，通过控制台或 IaC 配置 | 云原生生产环境                               |
+| 自己编写 Load Balancer | 需要                          | 自定义网关、RPC 框架、AI Model Gateway、面试 |
+
+- **绝大多数业务系统不需要自己实现负载均衡器**
+
+```mermaid
+flowchart TD
+    C[Client Request] --> LB[Load Balancer]
+    LB --> A[获取后端实例列表]
+    A --> B[过滤不健康的实例]
+    B --> D{是否有可用实例}
+    D -->|否| E[返回 503]
+    D -->|是| F[执行负载均衡算法]
+    F --> G[选择目标服务器]
+    G --> H[转发请求]
+    H --> I[接收服务器响应]
+    I --> J[返回给客户端]
+```
+
+
+
+### Nginx
+
+Nginx 是一个高性能、事件驱动（Event-driven）的网络服务器和反向代理软件。
+
+> **实际项目中，使用 Nginx，主要就是编写配置文件，而不是编写 Nginx 的功能代码。**
+>
+> 反向代理、负载均衡、限流、缓存、连接管理等功能，Nginx 已在底层实现好了。需要做的是根据业务架构进行配置、部署、测试和维护。
+>
+> 真正考验的是知道**为什么这样配置、什么时候需要配置，以及出现故障后如何处理**。
+
+它可以同时承担多种基础设施角色。
+
+```
+Web Server
+静态资源
+
+Reverse Proxy
+反向代理
+
+Load Balancer
+负载均衡
+
+TLS Termination
+HTTPS 终止
+
+HTTP Cache
+响应缓存
+
+Rate Limiter
+流量限制
+```
+
+- **Nginx 将通用的网络通信能力从业务应用中抽离出来。**
+
+| Nginx 负责 | Backend 负责   |
+| ---------- | -------------- |
+| HTTPS      | 用户注册登录   |
+| 请求转发   | JWT 验证       |
+| 负载均衡   | 业务权限校验   |
+| 静态文件   | 订单与支付逻辑 |
+| 基础限流   | 数据库事务     |
+| 连接管理   | AI Agent 执行  |
+| HTTP 缓存  | 业务数据处理   |
+
+- **Forward Proxy（正向代理）**：代理客户端，帮助客户端访问目标服务器。目标服务器通常直接看到的是代理发起的连接。
+
+- **Reverse Proxy（反向代理）**：代理服务器，客户端通过统一入口访问后端。客户端不需要知道后端服务器的真实地址。
+
+- **Load Balancer（负载均衡器）**：反向代理可以进一步在多个后端实例之间分配流量。
+
+- **API Gateway（API 网关）**：在请求代理和路由的基础上，提供更多 API 管理能力。
+
+  ```mermaid
+  flowchart TD
+      C[Client] --> G[API Gateway]
+      G --> A[Authentication]
+      A --> R[Rate Limiting]
+      R --> RT[Routing]
+      RT --> S1[User Service]
+      RT --> S2[Order Service]
+      RT --> S3[Payment Service]
+  ```
+
+> Nginx 可以实现反向代理、负载均衡以及部分 API Gateway 功能。
+
+**Nginx 底层工作原理**
+
+**Master-Worker 多进程架构**：不是为每个请求创建一个线程，而是使用多个 Worker Process 配合事件循环处理大量连接。
+
+- Master Process 负责加载配置、启动 Worker、管理进程和配置热更新。
+- Worker Process 负责接收网络连接、执行 HTTP 路由、转发请求、返回响应和管理事件循环。
+
+ **Nginx 能处理大量并发连接**：使用 Non-blocking I/O + I/O Multiplexing（非阻塞 I/O + I/O 多路复用）。
+
+- Worker 不需要阻塞等待每个 Socket 的数据，而是可以处理其他已经就绪的网络事件。
+- Linux 中通常使用 `epoll`
+
+> 传统的 Thread-per-Connection 模型可能为每个连接分配一个线程。当连接数量增加时，线程内存和上下文切换开销也会增加。
+
+
+
+| 命令                      | 作用               |
+| ------------------------- | ------------------ |
+| `nginx -v`                | 查看版本           |
+| `nginx -V`                | 查看编译参数       |
+| `nginx -t`                | 检查配置语法       |
+| `nginx -T`                | 检查并输出完整配置 |
+| `nginx -s reload`         | 重新加载配置       |
+| `nginx -s quit`           | 优雅停止           |
+| `nginx -s stop`           | 快速停止           |
+| `systemctl status nginx`  | 查看服务状态       |
+| `systemctl restart nginx` | 重启服务           |
+| `systemctl reload nginx`  | 重新加载配置       |
+
+常见目录：
+
+| 路径                          | 用途             |
+| ----------------------------- | ---------------- |
+| `/etc/nginx/nginx.conf`       | 主配置文件       |
+| `/etc/nginx/conf.d/`          | 子配置文件       |
+| `/etc/nginx/sites-available/` | 可用站点配置     |
+| `/etc/nginx/sites-enabled/`   | 已启用站点配置   |
+| `/var/log/nginx/access.log`   | 访问日志         |
+| `/var/log/nginx/error.log`    | 错误日志         |
+| `/var/www/html/`              | 常见静态文件目录 |
+
+```nginx
+# nginx.conf
+# Main Context
+worker_processes auto;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include mime.types;
+
+    upstream backend {
+        server 127.0.0.1:8001;
+        server 127.0.0.1:8002;
+    }
+
+    server {
+        listen 80;
+        server_name example.com;
+
+        location / {
+            root /var/www/html;
+            index index.html;
+        }
+
+        location /api/ {
+            proxy_pass http://backend;
+        }
+    }
+}
+```
+
+```mermaid
+flowchart TD
+    M[Main Context] --> E[events]
+    M --> H[http]
+    M --> S[stream - 可选]
+
+    H --> U[upstream]
+    H --> V1[server 1]
+    H --> V2[server 2]
+
+    V1 --> L1["location /"]
+    V1 --> L2["location /api/"]
+    V2 --> L3["location /"]
+```
+
+| 配置块     | 作用                           |
+| ---------- | ------------------------------ |
+| Main       | 全局进程配置                   |
+| `events`   | 网络连接与事件模型             |
+| `http`     | HTTP/HTTPS 全局配置            |
+| `stream`   | TCP/UDP 代理配置，需要相应模块 |
+| `upstream` | 定义后端服务器集群             |
+| `server`   | 定义虚拟服务器                 |
+| `location` | 定义 URI 匹配及处理规则        |
+
+**常见配置语法**
+
+- 普通指令以分号 `;` 结束
+- 变量使用 `$`：
+
+常见内置变量：
+
+| 变量                      | 含义                         | 示例            |
+| ------------------------- | ---------------------------- | --------------- |
+| `$host`                   | 请求主机名                   | example.com     |
+| `$remote_addr`            | 直接连接对端 IP              | 192.0.2.10      |
+| `$request_uri`            | 原始 URI，包含查询参数       | /api/users?id=1 |
+| `$uri`                    | 当前规范化 URI，不含查询参数 | /api/users      |
+| `$scheme`                 | 请求协议                     | https           |
+| `$request_method`         | HTTP 方法                    | GET             |
+| `$status`                 | 响应状态码                   | 200             |
+| `$request_time`           | 请求总处理时间               | 0.125           |
+| `$upstream_response_time` | 上游响应时间                 | 0.110           |
+| `$upstream_addr`          | 上游服务器地址               | 127.0.0.1:8001  |
+
+
+
+**部署静态网站：**
+
+```nginx
+server {
+    listen 80;
+    server_name example.com;
+
+    root /var/www/myapp;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}
+```
+
+| 用户请求           | Nginx 读取的文件                 |
+| ------------------ | -------------------------------- |
+| `/`                | `/var/www/myapp/index.html`      |
+| `/style.css`       | `/var/www/myapp/style.css`       |
+| `/app.js`          | `/var/www/myapp/app.js`          |
+| `/images/logo.png` | `/var/www/myapp/images/logo.png` |
+
+
+
+**使用 Nginx 实现反向代理**：
+
+用户通过地址`http://example.com/api/users`访问，后端位于`http://127.0.0.1:8000`
+
+```nginx
+server {
+    listen 80;
+    server_name example.com;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+    }
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant N as Nginx :80
+    participant B as FastAPI :8000
+
+    C->>N: GET /api/users
+    N->>B: GET /api/users
+    B-->>N: 200 OK + JSON
+    N-->>C: 200 OK + JSON
+```
+
+- Nginx 在这里接收客户端请求，再向后端建立或复用连接。
+
+  从网络角度看，客户端与 Nginx、Nginx 与 Backend 是两段独立的通信。
+
+
+
+**proxy_pass 的斜杠问题**：
+
+两种写法：
+
+```
+location /api/ {
+    proxy_pass http://backend;
+}
+location /api/ {
+    proxy_pass http://backend/;
+}
+```
+
+| 客户端请求     | 不带斜杠       | 带斜杠     |
+| -------------- | -------------- | ---------- |
+| `/api/users`   | `/api/users`   | `/users`   |
+| `/api/orders`  | `/api/orders`  | `/orders`  |
+| `/api/v1/chat` | `/api/v1/chat` | `/v1/chat` |
+
+**转发 HTTP Headers**
+
+```nginx
+location /api/ {
+    proxy_pass http://127.0.0.1:8000;
+
+    proxy_http_version 1.1;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+
+    proxy_set_header X-Forwarded-For
+        $proxy_add_x_forwarded_for;
+
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+后端从 TCP 连接直接看到的对端可能是 Nginx，而不是真实用户。
+
+| Header              | 用途                       |
+| ------------------- | -------------------------- |
+| `Host`              | 保留请求域名               |
+| `X-Real-IP`         | 传递 Nginx 识别的客户端 IP |
+| `X-Forwarded-For`   | 传递代理链 IP 信息         |
+| `X-Forwarded-Proto` | 传递原始请求协议           |
+
+
+
+**Location 路由匹配机制**：Nginx 根据 `location` 判断如何处理不同的请求
+
+```nginx
+# 精确匹配
+location = /health {
+    return 200 "OK";
+}
+
+# 普通前缀匹配
+location /api/ {
+    proxy_pass http://backend;
+}
+
+# 优先前缀匹配
+location ^~ /assets/ {
+    root /var/www/frontend;
+}
+
+# 区分大小写的正则匹配
+location ~ \.php$ {
+    # PHP handling
+}
+
+# 不区分大小写的正则匹配
+location ~* \.(jpg|png|gif)$ {
+    expires 7d;
+}
+```
+
+| 匹配符号 | 含义                         |
+| -------- | ---------------------------- |
+| `=`      | Exact Match                  |
+| 无符号   | Prefix Match                 |
+| `^~`     | 优先前缀匹配                 |
+| `~`      | Case-sensitive Regex         |
+| `~*`     | Case-insensitive Regex       |
+| `@`      | Named Location，内部跳转使用 |
+
+```mermaid
+flowchart TD
+    A[收到 HTTP 请求] --> B{精确匹配 = ?}
+    B -->|是| C[使用精确匹配]
+    B -->|否| D[寻找最长前缀]
+    D --> E{最长前缀使用 ^~ ?}
+    E -->|是| F[使用该前缀]
+    E -->|否| G[按配置顺序检查正则]
+    G --> H{存在匹配正则?}
+    H -->|是| I[使用第一个匹配正则]
+    H -->|否| J[使用之前找到的最长前缀]
+```
+
+
+
+Nginx **默认使用加权轮询**，当所有服务器权重相同时，相当于普通轮询。
+
+```nginx
+upstream backend_cluster {
+    server 127.0.0.1:8001 weight=5;
+    server 127.0.0.1:8002 weight=3;
+    server 127.0.0.1:8003 weight=2;
+}
+
+# 轮询:
+upstream backend_cluster {
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+    server 127.0.0.1:8003;
+}
+
+server {
+    listen 80;
+
+    location / {
+        proxy_pass http://backend_cluster;
+    }
+}
+```
+
+**Least Connections**：
+
+```nginx
+upstream backend_cluster {
+    least_conn;
+
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+    server 127.0.0.1:8003;
+}
+
+# IP Hash
+upstream backend_cluster {
+    ip_hash;
+
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+    server 127.0.0.1:8003;
+}
+```
+
+- IP Hash 同一个客户端 IP 尽量访问同一个后端实例
+- 不建议为了保存登录状态而过度依赖 IP Hash。使用共享 Redis Session 或 JWT 通常更有利于后端水平扩容
+
+**Consistent Hashing**
+
+```nginx
+upstream backend_cluster {
+    hash $request_uri consistent;
+
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+    server 127.0.0.1:8003;
+}
+```
+
+
+
+**Backend 的主备机制**
+
+```nginx
+upstream backend_cluster {
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+
+    server 127.0.0.1:8003 backup;
+}
+```
+
+- 当主要服务器均不可用时，备用服务器可以接管流量
+
+**Health Check**
+
+```nginx
+upstream backend_cluster {
+    zone backend_cluster 64k;
+
+    server 127.0.0.1:8001
+        max_fails=3 fail_timeout=10s;
+
+    server 127.0.0.1:8002
+        max_fails=3 fail_timeout=10s;
+
+    server 127.0.0.1:8003
+        max_fails=3 fail_timeout=10s;
+}
+```
+
+- 假设 Server 2 在 10 秒内出现了达到配置阈值的通信失败，Nginx 可以暂时认为该服务器不可用
+
+| 类型                 | 工作方式                       |
+| -------------------- | ------------------------------ |
+| Passive Health Check | 根据真实业务请求的失败情况判断 |
+| Active Health Check  | 定时主动请求后端 `/health`     |
+
+上面的 `max_fails` 和 `fail_timeout` 是被动健康检查。
+
+
+
+**Retry 与 Failover**
+
+```nginx
+location /api/ {
+    proxy_pass http://backend_cluster;
+
+    proxy_connect_timeout 3s;
+    proxy_send_timeout 30s;
+    proxy_read_timeout 30s;
+
+    proxy_next_upstream
+        error timeout http_502 http_504;
+
+    proxy_next_upstream_tries 2;
+    proxy_next_upstream_timeout 5s;
+}
+```
+
+- 假设 Server 1 无法建立连接，Nginx 可以尝试其他实例
+- Nginx 默认对已经发送的非幂等请求有重试限制 (如果支付请求已经被 Server 1 执行，只是响应在网络中丢失，再向 Server 2 重试就可能产生重复支付)
+
+
+
+**Nginx 支持 WebSocket**
+
+```nginx
+# 放在 http context 中
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 80;
+
+    location /ws/ {
+        proxy_pass http://backend_cluster;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+```
+
+**SSE（Server-Sent Events）**
+
+```nginx
+location /api/chat/stream {
+    proxy_pass http://backend_cluster;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+
+    proxy_buffering off;
+    proxy_cache off;
+
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    gzip off;
+}
+```
+
+- `roxy_buffering off` 控制响应缓冲。
+- `proxy_request_buffering off` 控制客户端请求体缓冲，两者不是一回事。
+- `proxy_read_timeout` 是相邻读取操作之间的超时，不是整个 Agent 任务的最大执行时间。
+
+
+
+**Rate Limiting（请求限流）**
+
+限制每个 IP 平均每秒最多 10 个请求。
+
+```nginx
+http {
+    limit_req_zone $binary_remote_addr
+        zone=api_limit:10m
+        rate=10r/s;
+
+    server {
+        listen 80;
+
+        location /api/ {
+            limit_req zone=api_limit
+                burst=20 nodelay;
+
+            limit_req_status 429;
+
+            proxy_pass http://backend_cluster;
+        }
+    }
+}
+```
+
+| 参数                   | 含义                       |
+| ---------------------- | -------------------------- |
+| `$binary_remote_addr`  | 使用客户端 IP 作为限流 Key |
+| `zone=api_limit:10m`   | 分配共享内存区域           |
+| `rate=10r/s`           | 平均处理速率               |
+| `burst=20`             | 允许一定数量的超额突发请求 |
+| `nodelay`              | 突发额度内不额外延迟       |
+| `limit_req_status 429` | 超出限制时返回 429         |
+
+- `limit_req` 使用 Leaky Bucket（漏桶）方法进行请求速率控制
+
+**Connection Limiting（并发连接限制）**
+
+```nginx
+limit_conn_zone $binary_remote_addr
+    zone=conn_limit:10m;
+
+server {
+    listen 80;
+
+    location /api/ {
+        limit_conn conn_limit 20;
+
+        limit_conn_status 429;
+
+        proxy_pass http://backend_cluster;
+    }
+}
+```
+
+| 限制类型         | 限制对象                 |
+| ---------------- | ------------------------ |
+| Rate Limit       | 单位时间内的请求数量     |
+| Connection Limit | 同时处理的连接或请求数量 |
+| Token Limit      | LLM Token 使用量         |
+| Quota            | 用户或租户的累计使用额度 |
+
+- Nginx 的 IP 限流不能完全替代 AI SaaS 的用户级、租户级、Token 级限流
+
+
+
+**静态资源缓存**
+
+```nginx
+location /assets/ {
+    root /var/www/frontend;
+
+    expires 365d;
+
+    add_header Cache-Control "public, immutable";
+}
+```
+
+**Reverse Proxy Cache**
+
+```nginx
+http {
+    proxy_cache_path /var/cache/nginx
+        levels=1:2
+        keys_zone=api_cache:10m
+        max_size=1g
+        inactive=60m
+        use_temp_path=off;
+
+    server {
+        listen 80;
+
+        location /api/public/ {
+            proxy_pass http://backend_cluster;
+
+            proxy_cache api_cache;
+            proxy_cache_valid 200 60s;
+
+            proxy_cache_bypass
+                $http_authorization $http_cookie;
+
+            proxy_no_cache
+                $http_authorization $http_cookie;
+
+            proxy_cache_lock on;
+
+            add_header X-Cache-Status
+                $upstream_cache_status;
+        }
+    }
+}
+```
+
+**Upstream Keepalive**
+
+```nginx
+upstream backend_cluster {
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+
+    keepalive 32;
+}
+
+server {
+    listen 80;
+
+    location /api/ {
+        proxy_pass http://backend_cluster;
+
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+    }
+}
+```
+
+- 连接复用可以避免每次请求都重新建立 TCP 连接。
+- `keepalive 32` 指每个 Worker 缓存的空闲上游连接数量
+
+
+
+**Nginx 常见错误与生产排障**
+
+| 状态码 | 常见原因                           |
+| ------ | ---------------------------------- |
+| 400    | 请求格式错误                       |
+| 403    | 文件权限或访问规则                 |
+| 404    | 路由错误或文件不存在               |
+| 413    | 请求体超过限制                     |
+| 429    | 触发限流                           |
+| 499    | 客户端提前关闭连接，Nginx 日志状态 |
+| 500    | 内部错误                           |
+| 502    | 上游连接失败或响应无效             |
+| 503    | 服务不可用、过载或相关配置         |
+| 504    | 等待上游响应超时                   |
+
+- 例如，FastAPI 根本没有启动，Nginx 连接 `127.0.0.1:8000` 失败，通常会返回 502。
+- 如果 FastAPI 已经收到请求，但数据库查询或 LLM 调用长时间没有响应，则可能返回 504。
+
+**生产排障：**
+
+```mermaid
+flowchart TD
+    A[用户报告 API 不可用] --> B[检查 Nginx 日志]
+    B --> C[检查 Nginx 配置 nginx -t]
+    C --> D[检查 Backend 是否运行]
+    D --> E[从 Nginx 所在环境 curl Backend]
+    E --> F{Backend 可访问?}
+    F -->|否| G[检查端口 DNS 网络 防火墙]
+    F -->|是| H[检查路径 Header Timeout]
+    H --> I[检查 Backend Logs]
+    I --> J[检查 DB Redis LLM 等依赖]
+```
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -746,3 +1709,354 @@ RPO：关注数据完整性，“丢了多久的数据”
 
 异地双活
 
+
+
+
+
+## 中间件Middleware
+
+中间件的价值，就是将复杂、通用的技术问题封装成可复用的基础设施能力。
+
+| 中间件        | 底层能力已经实现     | 你需要做什么               |
+| ------------- | -------------------- | -------------------------- |
+| Nginx         | 代理、负载均衡       | 配置                       |
+| Redis         | 内存存储、数据结构   | 配置 + SDK                 |
+| Kafka         | 消息存储、分区、副本 | 配置 + Producer / Consumer |
+| RabbitMQ      | 消息路由、投递       | 配置 + SDK                 |
+| PostgreSQL    | 存储引擎、事务、索引 | SQL + ORM                  |
+| Elasticsearch | 倒排索引、搜索       | Mapping + Query            |
+| Kubernetes    | 容器调度、服务编排   | YAML + API                 |
+| Prometheus    | 指标采集、时序存储   | 配置 + Metrics             |
+| Grafana       | 数据可视化           | Dashboard 配置             |
+| Temporal      | Durable Execution    | Workflow + Activity 代码   |
+| Kong          | API 网关             | 配置 + 插件                |
+
+
+
+## API Gateway
+
+路由、鉴权、限流、熔断、控制平面与数据平面
+
+
+
+
+
+
+
+
+
+## **可观测性（Observability）**
+
+上线之后，用户突然反馈系统变慢了。如果没有可观测性，你只能登录服务器、查看日志、猜测问题、尝试重启服务。而成熟的工程师会根据数据缩小故障范围，再定位根因。
+
+**可观测性的三大支柱**
+
+- **Metrics（指标）**：系统现在的运行状态如何？
+
+  QPS、CPU、内存、错误率、P99 延迟、队列长度
+
+  常用工具：Prometheus
+
+- **Logs（日志）**：具体发生了什么错误？
+
+  异常堆栈、SQL 执行失败、业务错误、请求日志
+
+  常用工具：Loki、ELK
+
+- **Traces（链路追踪）**：一个请求经过了哪些服务，时间消耗在哪里？
+
+  API → Auth → Order Service → Database
+
+  常用工具：OpenTelemetry、Jaeger、Tempo
+
+Grafana 则作为统一的可视化与分析平台，将这三类数据整合起来。
+
+排障思路：**Metrics 发现问题 → Traces 定位问题范围 → Logs 分析具体原因 → Metrics 验证修复效果。**
+
+
+
+ **Prometheus：负责采集、存储和查询监控指标**
+
+Prometheus 是一个开源监控系统和时序数据库（Time Series Database）。
+
+它提供一种专门的查询语言：**PromQL（Prometheus Query Language）**。
+
+```sql
+# 根据最近五分钟的计数器变化，计算每秒请求速率
+rate(http_requests_total[5m])
+```
+
+Prometheus 通常采用主动拉取模式 (Pull Model)。
+
+```mermaid
+sequenceDiagram
+    participant P as Prometheus
+    participant A as Backend API
+    participant G as Grafana
+
+    loop Every 15 seconds
+        P->>A: GET /metrics
+        A-->>P: Current Metrics
+        Note over P: Store time series data
+    end
+
+    G->>P: PromQL Query
+    P-->>G: Time series results
+    Note over G: Render Dashboard
+```
+
+例如每隔 15 秒采集一次。这个过程叫作 **Scraping**。
+
+
+
+**Grafana：负责展示、分析和告警**
+
+Grafana 可以连接 Prometheus 等数据源，将指标转换成可视化 Dashboard。
+
+
+
+| 对比         | Prometheus           | Grafana                  |
+| ------------ | -------------------- | ------------------------ |
+| 核心定位     | 指标监控系统         | 可视化与分析平台         |
+| 采集 Metrics | 支持                 | 通常由外部组件负责       |
+| 存储 Metrics | 支持                 | 通常依赖数据源           |
+| 查询语言     | PromQL               | 取决于数据源             |
+| Dashboard    | 基础查询界面         | 核心功能                 |
+| 告警         | Rules + Alertmanager | Grafana Alerting         |
+| 数据来源     | 应用、Exporter 等    | Prometheus、Loki、SQL 等 |
+
+
+
+不是所有基础设施都原生提供 Prometheus 格式的指标。
+
+因此，使用 Exporter （指标导出器）获取指标并转换为 Prometheus 可以采集的格式:
+
+| 监控对象       | 常用组件                      |
+| -------------- | ----------------------------- |
+| Linux 服务器   | Node Exporter                 |
+| Docker 容器    | cAdvisor                      |
+| PostgreSQL     | Postgres Exporter             |
+| MySQL          | MySQL Exporter                |
+| Redis          | Redis Exporter                |
+| Nginx          | Nginx Prometheus Exporter     |
+| Kafka          | Kafka Exporter / JMX Exporter |
+| Kubernetes     | kube-state-metrics、kubelet   |
+| 网站可用性     | Blackbox Exporter             |
+| 自己开发的 API | Prometheus Client SDK         |
+
+- 不需要自己开发这些 Exporter，大部分情况下直接部署并配置即可。
+
+
+
+**应该监控什么:**
+
+- **RED 用于监控服务，USE 用于监控资源，Four Golden Signals 用于整体系统健康评估。**
+
+**Google SRE 的四大黄金指标（Four Golden Signals）**
+
+| 指标       | 含义             | 典型监控项            |
+| ---------- | ---------------- | --------------------- |
+| Latency    | 请求处理延迟     | P50、P95、P99         |
+| Traffic    | 系统流量         | QPS、RPS              |
+| Errors     | 系统错误         | 5xx、Timeout、失败率  |
+| Saturation | 系统资源饱和程度 | CPU、连接池、队列积压 |
+
+**RED Method：监控业务服务**
+
+- 适合 API、微服务、RPC 服务。
+
+| 指标     | 含义         |
+| -------- | ------------ |
+| Rate     | 每秒请求数量 |
+| Errors   | 请求失败率   |
+| Duration | 请求处理耗时 |
+
+**USE Method：监控基础设施**
+
+- 适合服务器、数据库、磁盘、网络等资源。
+
+| 指标        | 含义         |
+| ----------- | ------------ |
+| Utilization | 资源使用率   |
+| Saturation  | 资源饱和程度 |
+| Errors      | 资源错误数量 |
+
+例如数据库连接池：
+
+- Utilization：当前使用了多少连接。
+- Saturation：有多少请求正在等待连接。
+- Errors：有多少请求因为获取连接超时而失败。
+
+
+
+大型分布式系统中，一个请求可能需要调用多个下游服务，尾部延迟（Tail Latency）的问题还可能被进一步放大。因此在系统设计中，通常使用 P95、P99 定义延迟目标，而不是只使用 Average Latency。
+
+
+
+**四种指标类型：**
+
+| 类型      | 特点                         | 应用场景                      |
+| --------- | ---------------------------- | ----------------------------- |
+| Counter   | 累计增加，进程重启时可能重置 | 请求总数、错误总数            |
+| Gauge     | 可以增加或减少               | CPU、内存、在线用户、队列长度 |
+| Histogram | 按区间统计观测值             | 请求延迟、任务执行时间        |
+| Summary   | 客户端计算分位数等统计值     | 特定实例的延迟统计            |
+
+
+
+**场景一：流量上涨，API 响应越来越慢**
+
+排查步骤：
+
+1. 查看 QPS 是否突然上涨。
+2. 查看 P95、P99 和错误率。
+3. 查看各个 Backend 实例的 CPU、内存和并发请求数。
+4. 查看数据库、Redis、下游服务是否也出现饱和。
+5. 使用 Profiling 或 Tracing 判断具体 CPU 热点和耗时位置。
+6. 确认瓶颈后进行扩容、限流或代码优化。
+
+如果确认是 Backend CPU 饱和，且下游还有足够容量，可以通过 Horizontal Scaling 增加实例。
+
+但如果瓶颈在数据库，增加 Backend 实例反而可能让数据库更加不堪重负。
+
+
+
+**场景二：CPU 很低，但是 API 很慢**
+
+考虑：
+
+- 数据库连接池耗尽。
+- 慢 SQL 导致连接长时间无法释放。
+- 数据库事务持有锁。
+- 连接泄漏。
+- 下游 I/O 阻塞。
+
+进一步使用 PostgreSQL 的 `pg_stat_activity`、`pg_stat_statements`、`EXPLAIN ANALYZE` 等工具分析。
+
+优化方式可能包括增加索引、缩短事务、消除 N+1 查询、优化连接池、引入缓存等。
+
+Prometheus 帮助你发现**瓶颈所在的资源**，但具体 SQL 为什么慢，还需要数据库诊断工具。
+
+
+
+**场景三：Redis 缓存失效导致数据库压力暴涨**
+
+典型的分布式级联故障（Cascading Failure）。
+
+监控指标之间的变化关系能够帮助你识别这类问题。
+
+解决方式包括 TTL Jitter、Singleflight、缓存预热、限流、Retry Backoff 等，但需要根据实际根因选择。
+
+
+
+**场景四：消息队列积压**
+
+API 响应速度可能完全正常，但异步任务已经出现严重积压。
+
+需要监控：
+
+- Queue Depth / Consumer Lag。
+- Producer Throughput。
+- Consumer Throughput。
+- Oldest Message Age。
+- Task Failure Rate。
+- Retry / DLQ Count。
+
+
+
+## 自动告警 Alertmanager
+
+Grafana Dashboard 是给工程师主动查看的。
+
+但是工程师不可能 24 小时盯着 Dashboard，因此还需要自动告警。
+
+Prometheus 负责判断是否满足告警条件，Alertmanager 负责告警分组、去重、抑制、静默以及通知路由。
+
+也可以使用 Grafana Alerting 作为告警方案。
+
+当 API P99 延迟持续五分钟超过 500ms 时触发告警：
+
+```
+groups:
+  - name: backend-alerts
+    rules:
+      - alert: HighAPILatency
+
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (
+              rate(http_request_duration_seconds_bucket[5m])
+            )
+          ) > 0.5
+
+        for: 5m
+
+        labels:
+          severity: warning
+
+        annotations:
+          summary: "High API P99 latency"
+          description: "P99 exceeds 500ms for 5 minutes."
+```
+
+- 短暂的延迟波动不触发该规则，持续异常才触发告警，减少 Alert Fatigue（告警疲劳）
+
+常见的告警条件示例：
+
+| 指标           | 示例阈值         | 级别     |
+| -------------- | ---------------- | -------- |
+| API Error Rate | 持续超过 1%      | Warning  |
+| API Error Rate | 持续超过 5%      | Critical |
+| P99 Latency    | 持续超过 500ms   | Warning  |
+| CPU            | 持续超过 85%     | Warning  |
+| Disk Usage     | 超过 90%         | Critical |
+| DB Pool        | 持续接近耗尽     | Warning  |
+| Queue Lag      | 超过业务容忍范围 | Warning  |
+| Service Down   | 持续采集失败     | Critical |
+
+
+
+| 概念 | 含义             | 示例                       |
+| ---- | ---------------- | -------------------------- |
+| SLI  | 实际衡量指标     | 请求成功率                 |
+| SLO  | 内部服务质量目标 | 每月请求成功率 ≥ 99.9%     |
+| SLA  | 对客户的服务承诺 | 未达到约定可用性时给予补偿 |
+
+先定义非功能需求：
+
+- Availability SLO：99.9%。
+- Latency SLO：99% 的正常请求在 500ms 内完成。
+- Durability：根据业务数据要求制定。
+
+然后在 Observability 部分说明，如何通过 Prometheus 采集 SLI，使用 Grafana 观察是否满足 SLO，并配置告警。
+
+
+
+ AI 特有的监控。
+
+| 监控指标               | 目的                   |
+| ---------------------- | ---------------------- |
+| LLM Request Rate       | 模型调用量             |
+| TTFT                   | 首个 Token 响应时间    |
+| Tokens per Second      | 生成速度               |
+| Input / Output Tokens  | Token 消耗             |
+| LLM API Error Rate     | 模型供应商稳定性       |
+| LLM Cost               | 模型调用成本           |
+| Agent Task Duration    | Agent 任务执行时间     |
+| Agent Success Rate     | 任务成功率             |
+| Tool Call Failure Rate | 工具执行可靠性         |
+| Agent Step Count       | 发现异常循环或过度调用 |
+| RAG Retrieval Latency  | 检索性能               |
+| Queue Waiting Time     | 异步任务等待时间       |
+| Fallback Rate          | 模型降级频率           |
+
+开发了一个 Multi-Agent 系统，发现成本突然增加了五倍。
+
+通过指标发现：
+
+Token 消耗上涨 → Agent Step Count 上涨 → Tool Call Failure Rate 上涨。
+
+再通过 Trace 和日志确认，可能是某个工具持续执行失败，导致 Agent 反复重试。
+
+解决方案可能是限制 Max Steps、Token Budget、Retry Budget、执行超时，以及增加工具调用的幂等控制。

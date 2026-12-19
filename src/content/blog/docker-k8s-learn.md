@@ -157,6 +157,46 @@ Go 云原生 K8s 开发：因为 Kubernetes 及其整个云原生生态（Docker
 
 
 
+
+
+## **虚拟化开发**
+
+虚拟化(Virtualization) 广泛应用于云计算、数据中心、服务器、操作系统和现代通信网络。
+
+虚拟化技术允许多个相互隔离的计算环境共享底层物理硬件。
+
+- 可以更灵活地分配CPU、内存、存储和网络资源
+
+| 对比         | Virtual Machine   | Container          |
+| ------------ | ----------------- | ------------------ |
+| 代表技术     | VMware、KVM、QEMU | Docker、containerd |
+| 操作系统内核 | 独立              | 通常共享           |
+| 资源开销     | 相对较大          | 相对较小           |
+| 启动速度     | 通常较慢          | 通常较快           |
+| 隔离机制     | 虚拟硬件          | 操作系统级隔离     |
+| 常见通信部署 | VNF               | CNF                |
+
+> **VNF（Virtualized Network Function）** 是虚拟化网络功能。
+>
+> **CNF（Cloud-native Network Function）** 是云原生网络功能，通常采用容器化部署，并结合云原生架构设计。
+
+虚拟化开发可以分为不同层次：
+
+| 岗位方向                        | 实际工作                      | 技术栈                     |
+| ------------------------------- | ----------------------------- | -------------------------- |
+| Hypervisor Developer            | 开发CPU、内存、设备虚拟化功能 | C、Linux Kernel、KVM、QEMU |
+| Container Runtime Developer     | 开发容器运行和隔离机制        | Go、C、Namespace、Cgroups  |
+| Cloud Platform Developer        | 开发云平台和资源管理系统      | Go、Python、Kubernetes     |
+| Network Virtualization Engineer | 开发虚拟网络、虚拟交换机      | C/C++、OVS、DPDK、SDN      |
+| Cloud Native Telecom Developer  | 开发云原生通信网络功能        | Go、C++、Kubernetes、3GPP  |
+| DevOps / SRE Engineer           | 自动化部署、监控和故障处理    | Python、CI/CD、Prometheus  |
+
+
+
+
+
+
+
 ## CICD
 
 > 项目：**Cloud-Native AI Inference Service with GitOps CI/CD**

@@ -441,3 +441,412 @@ func main() {
 }
 ```
 
+
+
+
+
+
+
+## 项目结构
+
+一个典型的 Go 服务：
+
+```
+user-service/
+├── cmd/
+│   └── server/
+│       └── main.go
+├── internal/
+│   ├── handler/
+│   ├── service/
+│   ├── repository/
+│   ├── model/
+│   └── config/
+├── go.mod
+├── go.sum
+└── Dockerfile
+```
+
+`cmd` 是 command 的缩写，用于存放可执行程序的入口。一个 Go 项目可以编译出多个独立的可执行程序：
+
+```
+cmd/
+├── server/
+│   └── main.go
+├── worker/
+│   └── main.go
+├── migrate/
+│   └── main.go
+└── cli/
+    └── main.go
+```
+
+它们可以共享同一套业务代码，但是承担不同的运行职责。
+
+通常 `main.go` 只负责加载配置、初始化依赖、启动服务和优雅退出，不应该包含大量业务逻辑。
+
+
+
+`internal/`**：内部实现**
+
+> 只要一个目录被命名为 `internal`，Go 编译器就会强制执行一条规则：**该目录下的代码，只能被它的直接父目录及其子目录下的代码导入（import）**。
+>
+> - 找到 `internal` 所在的上一级文件夹，给这个文件夹画一个圈。圈里的所有文件，都能调用这个 `internal` 里的内容；圈外的所有文件，一律不准调用。
+>
+> ```
+> my-app/
+> └── internal/
+>     ├── ╭───────────── 【作用域圈】 ─────────────╮
+>     │   │ order/  <-- 目标 internal 的上一级     │
+>     │   │ ├── create.go    (在圈内 ✅ 可以调用)   │
+>     │   │ ├── cancel.go    (在圈内 ✅ 可以调用)   │
+>     │   │ └── internal/    <-- 目标 internal     │
+>     │   │     └── calc.go                        │
+>     │   ╰────────────────────────────────────────╯
+>     │
+>     └── user/              (在圈外 ❌ 禁止调用)
+>         └── profile.go
+> ```
+>
+> **编译器的检查算法极其简单：** 当代码 A 想要 `import` 代码 B（且 B 的路径里包含 `internal`）时，Go 编译器会截取 B 路径中 `internal` **前面的那一段前缀**，要求 A 的路径**必须以这段前缀开头**。
+>
+> - **B 的路径（被导入）**：`my-app/internal/order`
+>   - 截取 `internal` 前面的前缀：`my-app/`
+> - **允许导入的 A（合法）**：
+>   - `my-app/main.go`（前缀是 `my-app/` -> **匹配，允许**）
+>   - `my-app/cmd/main.go`（前缀是 `my-app/` -> **匹配，允许**）
+>   - `my-app/internal/user/service.go`（前缀是 `my-app/` -> **匹配，允许**）
+> - **禁止导入的 A（报错）**：
+>   - `other-project/main.go`（前缀不是 `my-app/` -> **不匹配，编译报错！**）
+
+- 防止外部项目依赖你的内部实现（保护 API 边界）：
+
+  > 所有的包（Package）只要首字母大写就是公开（Public）的，任何人在 GitHub 上只要 go get 你的仓库，就能直接引用里面的任何包。
+
+- 限制项目内部模块之间的“乱引用”（架构解耦）
+
+- 明确区分“可执行入口”与“核心实现”：
+
+  **`cmd/`**：只放程序的入口（`main.go`），负责解析命令行参数、加载配置、初始化依赖并启动服务，代码越薄越好。
+
+  **`internal/`**：存放所有的核心业务逻辑、数据访问层（DAO/Repository）、领域模型等。
+
+
+
+| 目录           | 职责                     | Go 强制约束 |
+| -------------- | ------------------------ | ----------- |
+| `cmd/`         | 可执行程序入口           | 否          |
+| `internal/`    | 私有实现代码             | 是          |
+| `pkg/`         | 通常用于可对外复用的代码 | 否          |
+| `api/`         | API 接口协议             | 否          |
+| `configs/`     | 配置文件                 | 否          |
+| `deployments/` | 部署资源                 | 否          |
+
+
+
+真正的分布式微服务项目组织：
+
+```
+ecommerce/
+├── services/
+│   ├── user/
+│   │   ├── cmd/
+│   │   ├── internal/
+│   │   ├── migrations/
+│   │   └── Dockerfile
+│   │
+│   ├── order/
+│   │   ├── cmd/
+│   │   ├── internal/
+│   │   ├── migrations/
+│   │   └── Dockerfile
+│   │
+│   ├── payment/
+│   │   ├── cmd/
+│   │   ├── internal/
+│   │   └── Dockerfile
+│   │
+│   └── inventory/
+│       ├── cmd/
+│       ├── internal/
+│       └── Dockerfile
+│
+├── gateway/
+│   ├── cmd/
+│   └── internal/
+│
+├── api/
+│   ├── proto/
+│   │   ├── user/v1/
+│   │   ├── order/v1/
+│   │   └── payment/v1/
+│   └── openapi/
+│
+├── gen/
+│   └── go/
+│
+├── pkg/
+│   ├── logger/
+│   ├── tracing/
+│   ├── middleware/
+│   ├── messaging/
+│   └── errors/
+│
+├── deployments/
+│   ├── docker/
+│   ├── kubernetes/
+│   └── helm/
+│
+├── infrastructure/
+│   └── terraform/
+│
+├── tests/
+│   ├── integration/
+│   └── e2e/
+│
+├── scripts/
+├── docs/
+├── .github/workflows/
+├── go.mod
+├── go.sum
+├── Makefile
+└── README.md
+```
+
+- 整个系统的运行架构 不等于 文件夹结构。
+
+
+
+**每个微服务内部应该怎么划分**
+
+- `internal/` 只是一个容器，里面如何组织才决定你的代码架构。
+
+**方案 A：传统分层架构（Layered Architecture）**
+
+- 优点是简单、直观、开发速度快。缺点是随着业务复杂度上升，`service/` 容易变得臃肿，业务逻辑和基础设施也容易耦合。
+- 适合 CRUD 服务、小型微服务和早期项目。
+
+```
+order/
+├── cmd/
+│   └── server/
+│       └── main.go
+└── internal/
+    ├── handler/
+    │   └── order.go
+    ├── service/
+    │   └── order.go
+    ├── repository/
+    │   └── order.go
+    ├── model/
+    │   └── order.go
+    └── config/
+```
+
+**方案 B：DDD + Clean Architecture**
+
+- 业务复杂的微服务
+
+| 层级           | 职责                                 |
+| -------------- | ------------------------------------ |
+| Domain         | 核心业务规则、实体、领域事件         |
+| Application    | 用例、事务管理、业务流程编排         |
+| Infrastructure | 数据库、缓存、消息队列、外部服务实现 |
+| Transport      | HTTP、gRPC、消息消费者               |
+| Bootstrap      | 依赖注入、配置、生命周期管理         |
+
+- 订单领域不需要知道数据库使用的是 MySQL、PostgreSQL 还是 MongoDB。只定义自己需要的接口。
+
+  然后由 `infrastructure/persistence/postgres/` 提供具体实现。
+
+```
+order/
+├── cmd/
+│   ├── server/
+│   │   └── main.go
+│   └── worker/
+│       └── main.go
+│
+├── internal/
+│   ├── domain/
+│   │   └── order/
+│   │       ├── entity.go
+│   │       ├── value_object.go
+│   │       ├── repository.go
+│   │       ├── event.go
+│   │       └── errors.go
+│   │
+│   ├── application/
+│   │   ├── command/
+│   │   │   ├── create_order.go
+│   │   │   └── cancel_order.go
+│   │   ├── query/
+│   │   │   └── get_order.go
+│   │   └── port/
+│   │       ├── payment.go
+│   │       └── publisher.go
+│   │
+│   ├── infrastructure/
+│   │   ├── persistence/
+│   │   │   └── postgres/
+│   │   ├── cache/
+│   │   │   └── redis/
+│   │   ├── messaging/
+│   │   │   └── kafka/
+│   │   └── client/
+│   │       ├── payment/
+│   │       └── inventory/
+│   │
+│   ├── transport/
+│   │   ├── grpc/
+│   │   ├── http/
+│   │   └── consumer/
+│   │
+│   └── bootstrap/
+│       ├── config.go
+│       └── app.go
+│
+├── migrations/
+├── Dockerfile
+└── README.md
+```
+
+
+
+**多个微服务 各自拥有** `cmd/`
+
+```
+project/
+└── services/
+    ├── user/
+    │   ├── cmd/
+    │   └── internal/
+    ├── order/
+    │   ├── cmd/
+    │   └── internal/
+    └── payment/
+        ├── cmd/
+        └── internal/
+```
+
+- 服务边界更明确，适合独立构建、部署和长期维护。
+
+-  Go 的 `internal` 机制可以帮助隔离微服务：
+
+  ```
+  services/order/internal/domain/
+  services/user/internal/domain/
+  ```
+
+  如果所有服务都放在根目录的 `internal/` 中，它们通常可以相互导入。
+
+
+
+## **微服务目录设计中最容易犯的错误**
+
+- **过度共享** `pkg/`：日志、链路追踪等通用技术能力可以共享，但不要把所有服务的业务实体、业务逻辑和 Repository 都放进去。
+- **直接调用其他微服务的内部代码**：服务之间应该通过明确的 API 或事件协议通信。
+- **多个服务直接操作同一套业务表**：可以共享数据库实例，但应明确数据所有权。
+- **为了架构而架构**：一个只有几个 CRUD 接口的服务，没有必要强行引入 DDD、CQRS、事件溯源。
+- **把文件夹拆分当成微服务拆分**：目录独立不代表运行时独立。
+
+
+
+## Java微服务结构
+
+- Java 和 Go 在业务架构上其实没有本质区别，区别主要在于工程组织方式。
+
+
+
+```
+order-service/
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/example/order/
+│   │   │       ├── OrderApplication.java
+│   │   │       ├── controller/
+│   │   │       ├── service/
+│   │   │       ├── repository/
+│   │   │       ├── entity/
+│   │   │       ├── dto/
+│   │   │       ├── config/
+│   │   │       └── exception/
+│   │   └── resources/
+│   │       ├── application.yml
+│   │       └── db/migration/
+│   └── test/
+│       └── java/
+├── pom.xml
+├── Dockerfile
+└── README.md
+```
+
+采用 DDD + Clean Architecture：
+
+```
+order-service/
+├── src/main/java/com/example/order/
+│   ├── OrderApplication.java
+│   ├── domain/
+│   ├── application/
+│   ├── infrastructure/
+│   └── interfaces/
+├── src/main/resources/
+├── src/test/
+├── pom.xml
+└── Dockerfile
+```
+
+
+
+| 语言       | 常见源码目录        | 封装机制                      |
+| ---------- | ------------------- | ----------------------------- |
+| Go         | `internal/`、`cmd/` | 大小写、特殊导入路径          |
+| Java       | `src/main/java/`    | 访问修饰符、JPMS              |
+| C#         | `src/` 或项目根目录 | `private`、`internal`、程序集 |
+| Rust       | `src/`              | `pub`、`pub(crate)`、模块     |
+| TypeScript | `src/`              | `export`、package exports     |
+| Python     | `src/` 或包名目录   | 下划线命名约定                |
+| C++        | `src/`、`include/`  | 访问修饰符、头文件、模块      |
+
+
+
+**跨语言通用的微服务目录结构**：
+
+```sh
+distributed-system/
+├── services/
+│   ├── gateway/             # Go
+│   │   ├── cmd/
+│   │   ├── internal/
+│   │   └── go.mod
+│   │
+│   ├── order/               # Java
+│   │   ├── src/
+│   │   └── pom.xml
+│   │
+│   ├── recommendation/      # Python
+│   │   ├── src/
+│   │   └── pyproject.toml
+│   │
+│   └── matching-engine/     # Rust
+│       ├── src/
+│       └── Cargo.toml
+│
+├── contracts/
+│   ├── proto/
+│   ├── openapi/
+│   └── events/
+│
+├── infrastructure/
+│   └── terraform/
+├── deployments/
+│   ├── kubernetes/
+│   └── helm/
+├── tests/
+├── scripts/
+├── docs/
+└── README.md
+```
+

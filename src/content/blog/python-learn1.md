@@ -17,6 +17,509 @@ comments: false
 
 
 
+
+
+## **数据类型**
+
+Python 中一切皆对象（Everything is an Object），每个对象都有三个基本属性：
+
+- **Identity（身份）**：对象的唯一标识，可以通过 `id()` 查看。
+- **Type（类型）**：决定对象具有哪些属性、支持哪些操作，可以通过 `type()` 查看。
+- **Value（值）**：对象所包含的数据。
+
+
+
+常见类型对照表：
+
+| 类型            | 示例                 | 可变性   | 用途               |
+| --------------- | -------------------- | -------- | ------------------ |
+| `int`           | `100`                | 不可变   | 整数               |
+| `float`         | `3.14`               | 不可变   | 浮点数             |
+| `complex`       | `2+3j`               | 不可变   | 复数               |
+| `bool`          | `True`               | 不可变   | 布尔值             |
+| `str`           | `"hello"`            | 不可变   | 文本               |
+| `list`          | `[1, 2, 3]`          | 可变     | 通用序列           |
+| `tuple`         | `(1, 2, 3)`          | 不可变   | 固定结构序列       |
+| `dict`          | `{"a": 1}`           | 可变     | 键值映射           |
+| `set`           | `{1, 2, 3}`          | 可变     | 去重、集合运算     |
+| `frozenset`     | `frozenset([1, 2])`  | 不可变   | 不可变集合         |
+| `range`         | `range(10)`          | 不可变   | 整数序列           |
+| `bytes`         | `b"hello"`           | 不可变   | 二进制数据         |
+| `bytearray`     | `bytearray(5)`       | 可变     | 可修改二进制数据   |
+| `array.array`   | `array("i", [1, 2])` | 可变     | 同类型数值数组     |
+| `numpy.ndarray` | `np.array([1, 2])`   | 通常可变 | 科学计算、多维数组 |
+| `NoneType`      | `None`               | 不可变   | 表示没有值         |
+
+
+
+**List（列表）**
+
+```py
+	# 0   1   2   3
+a = [10, 20, 30, 40]
+	#-4   -3  -2  -1
+```
+
+**特点**
+
+- 可变（Mutable）。
+- 有序（Ordered）。
+- 允许重复元素。
+- 支持索引和切片。
+- 长度可以动态变化。
+- 可以存储不同类型的对象。
+
+```py
+a = [1, "hello", True, 3.14, [1, 2]]
+```
+
+```py
+a = [10, 20, 30]
+
+a.append(40)       # 末尾添加元素
+a.insert(0, 5)     # 指定位置插入
+a.remove(20)       # 删除指定值
+a.pop()            # 删除并返回最后一个元素
+a[0] = 100         # 修改元素
+a.sort()           # 原地排序
+a.reverse()        # 原地反转
+
+a = [10, 20, 30, 40, 50]
+
+a[0]      # 10
+a[-1]     # 50
+a[1:3]    # [20, 30]
+a[::-1]   # [50, 40, 30, 20, 10]
+```
+
+在 CPython 中，`list` 底层采用的是**动态引用数组（Dynamic Array）**。
+
+它存储的并不是对象本身，而是指向对象的引用。
+
+
+
+**Tuple（元组）**
+
+- 与 `list` 很相似，但是元组是不可变的
+
+```py
+a = (10, 20, 30)
+```
+
+**特点**
+
+- 不可变（Immutable）。
+- 有序。
+- 允许重复元素。
+- 支持索引和切片。
+- 创建后长度固定。
+- 可以存储不同类型的对象。
+
+```py
+a = (10, 20, 30)
+
+print(a[0])     # 10
+print(a[1:])    # (20, 30)
+
+a[0] = 100      # TypeError
+
+a = (1)
+b = (1,)
+
+print(type(a))  # int
+print(type(b))  # tuple
+```
+
+- 构成元组的关键是逗号，而不是括号：
+
+```py
+a = 1, 2, 3
+print(type(a))  # tuple
+```
+
+**Tuple 不可变，但内部对象可以是可变的**
+
+```py
+a = (1, [2, 3])
+
+a[1].append(4)
+
+print(a)
+
+a[1].append(4)   # 合法，修改内部列表
+a[1] = [5, 6]    # 非法，替换元组中的引用
+```
+
+元组的不可变性指的是：**元组中保存的对象引用不能被替换，而不是引用的对象不能被修改。**
+
+**Tuple 的常见用途：**
+
+例如表示坐标、RGB 颜色、固定结构的数据以及函数的多个返回值。
+
+```py
+point = (10, 20)
+color = (255, 128, 0)
+```
+
+Python 中函数返回多个值，本质上通常就是返回一个元组。
+
+```py
+def calculate(a, b):    
+    return a + b, a - b
+result = calculate(10, 3)
+print(result)        # (13, 7)
+print(type(result))  # tuple
+```
+
+也可以进行解包（Unpacking）：
+
+```
+sum_value, diff = calculate(10, 3)
+```
+
+
+
+**Array（数组）**
+
+| 类型            | 来源            |
+| --------------- | --------------- |
+| `list`          | Python 内置类型 |
+| `array.array`   | Python 标准库   |
+| `numpy.ndarray` | NumPy 第三方库  |
+
+- Python 没有一个直接叫作 `array` 的内置数据类型
+
+```py
+from array import array
+
+a = array("i", [10, 20, 30])
+
+a.append(40)
+a[0] = 100
+
+print(a)
+```
+
+
+
+**Dict（字典）**
+
+```py
+user = {
+    "name": "Alice",
+    "age": 25,
+    "city": "Paris"
+}
+```
+
+**特点**
+
+- 可变。
+- 保留插入顺序（Python 3.7 起为语言保证）。
+- Key 不能重复。
+- Value 可以重复。
+- Key 必须是可哈希对象（Hashable）。
+- Value 可以是任意类型的对象。
+
+```py
+user["name"]            # Alice
+user.get("name")        # Alice
+user.get("email", "")   # 不存在时返回默认值
+
+user["age"] = 26        # 修改
+user["email"] = "a@b.com"  # 添加
+
+del user["city"]        # 删除
+
+user.keys()             # 所有键的视图
+user.values()           # 所有值的视图
+user.items()            # 键值对的视图
+```
+
+```py
+for key, value in user.items():
+    print(key, value)
+```
+
+**Dict 的底层原理：哈希表（Hash Table）**
+
+字典不是像列表那样通过位置查找元素，而是通过 Key 的哈希值定位数据。
+
+- 字典的查找、插入和删除，平均时间复杂度通常都是 O(1)
+
+
+
+**Set（集合）** ：一个存储不重复、可哈希元素的集合。
+
+```py
+a = {1, 2, 3, 3, 4}
+
+print(a)
+```
+
+**特点**
+
+- 可变。
+- 无序，不保证插入顺序。
+- 不允许重复元素。
+- 不支持索引和切片。
+- 元素必须可哈希。
+- 底层基于哈希表。
+
+```py
+a = {1, 2, 3}
+
+a.add(4)
+a.remove(2)
+a.discard(100)  # 不存在也不会报错
+```
+
+- 创建空集合不能使用 `{}` ，会创建成字典：
+
+  ```py
+  a = {}       # 空字典
+  b = set()    # 空集合
+  ```
+
+  
+
+```py
+# list 去重
+b = list(dict.fromkeys(a))
+```
+
+
+
+**Frozenset（不可变集合）**
+
+```py
+a = frozenset([1, 2, 3])
+
+a.add(4)  # AttributeError
+```
+
+
+
+**Str（字符串）**：不可变的 Unicode 字符序列。
+
+```py
+s = "Hello"
+```
+
+```py
+s[0]      # 'H'
+s[-1]     # 'o'
+s[1:4]    # 'ell'
+s[::-1]   # 'olleH'
+```
+
+```py
+s[0] = "h"  # TypeError
+```
+
+得到另一个字符串对象：
+
+```py
+s = "Hello"
+s = s.lower()
+
+print(s)  # hello
+```
+
+- 原始字符串的内容没有被修改，变量 s 被重新绑定到结果字符串
+
+```py
+s.upper()
+s.lower()
+s.strip()
+s.replace("H", "h")
+s.split(",")
+```
+
+- 单个字符也是长度为 1 的字符串
+
+
+
+**数值类型（Numeric Types）**
+
+**int：整数**
+
+Python 的 `int` 支持任意精度整数，实际大小受可用内存限制，不像许多语言的固定长度整数那样容易溢出。
+
+**float：浮点数**
+
+通常采用 IEEE 754 双精度浮点数表示。
+
+由于二进制浮点数的表示方式，可能存在精度误差
+
+如果需要精确的十进制计算，可以使用标准库 `decimal`：
+
+```py
+from decimal import Decimal
+
+a = Decimal("0.1")
+b = Decimal("0.2")
+
+print(a + b)  # 0.3
+```
+
+**complex：复数**
+
+```py
+a = 2 + 3j
+
+print(a.real)  # 2.0
+print(a.imag)  # 3.0
+```
+
+**bool：布尔类型**
+
+
+
+**Range（范围序列）**
+
+`range` 是一个不可变的整数序列，常用于循环。
+
+```py
+a = range(0, 10, 2)
+
+print(list(a))  # [0, 2, 4, 6, 8]
+```
+
+```py
+range(start, stop, step)
+```
+
+- `range` 不需要提前存储所有元素
+
+- `range` 虽然按需计算元素，但它不是生成器，也不是迭代器本身，而是一个可以重复遍历、支持索引的序列对象。
+
+  ```py
+  a = range(10)
+  
+  a[3]   # 3
+  len(a) # 10
+  ```
+
+
+
+**bytes：不可变字节序列**
+
+```py
+a = b"hello"
+
+print(a[0])  # 104
+```
+
+- `str` 表示文本，而 `bytes` 表示二进制数据
+
+```py
+s = "你好"
+
+b = s.encode("utf-8")
+s2 = b.decode("utf-8")
+```
+
+
+
+**bytearray：可变字节序列**
+
+```py
+a = bytearray(b"hello")
+
+a[0] = 72
+
+print(a)
+```
+
+
+
+**memoryview：内存视图**
+
+可以在不复制底层数据的情况下访问支持缓冲区协议的对象。
+
+```py
+a = bytearray(b"hello")
+
+view = memoryview(a)
+
+view[0] = 72
+
+print(a)  # bytearray(b'Hello')
+```
+
+- `view` 和 `a` 共享底层数据。在处理大量二进制数据时，可以使用它减少不必要的内存复制。
+
+
+
+**NoneType**
+
+`None` 是 `NoneType` 类型的唯一实例，通常表示没有值、尚未初始化或没有有效结果。
+
+```py
+a = None
+
+print(type(a))  # <class 'NoneType'>
+```
+
+没有显式返回值的函数，默认返回 `None`。
+
+```py
+if result is None:
+    print("没有结果")
+```
+
+- `None` 表示没有列表，而 `[]` 表示存在一个列表，只是里面没有元素。
+
+
+
+
+
+**字典的 Key 必须可哈希**
+
+因为字典依赖哈希值定位数据。如果一个 Key 的哈希值在存入字典后发生变化，字典就可能无法正确找到它。
+
+| 类型        | 可变 | 可哈希 | 能作为 dict 的 Key |
+| ----------- | ---- | ------ | ------------------ |
+| `int`       | 否   | 是     | 是                 |
+| `str`       | 否   | 是     | 是                 |
+| `tuple`     | 否   | 有条件 | 有条件             |
+| `list`      | 是   | 否     | 否                 |
+| `dict`      | 是   | 否     | 否                 |
+| `set`       | 是   | 否     | 否                 |
+| `frozenset` | 否   | 是     | 是                 |
+| `bytes`     | 否   | 是     | 是                 |
+| `bytearray` | 是   | 否     | 否                 |
+| `range`     | 否   | 是     | 是                 |
+
+- 元组只有在所有元素都可哈希时，才是可哈希的
+
+
+
+常见操作的时间复杂度：
+
+| 操作          | list   | tuple  | dict   | set    |
+| ------------- | ------ | ------ | ------ | ------ |
+| 索引访问      | O(1)   | O(1)   | 不适用 | 不适用 |
+| 按 Key 查找   | 不适用 | 不适用 | O(1)*  | 不适用 |
+| `in` 成员查找 | O(n)   | O(n)   | O(1)*  | O(1)*  |
+| 末尾添加      | O(1)** | 不支持 | 不适用 | 不适用 |
+| 中间插入      | O(n)   | 不支持 | 不适用 | 不适用 |
+| 添加键或元素  | 不适用 | 不支持 | O(1)*  | O(1)*  |
+| 按值或键删除  | O(n)   | 不支持 | O(1)*  | O(1)*  |
+
+- 如果需要频繁判断某个元素是否存在，通常使用 `set` 更合适。
+
+
+
+
+
+
+
+
+
+
+
 ## f-string（格式化字符串）
 
 **f-string（Formatted String Literal，格式化字符串字面量）** 是 Python 中一种将变量、表达式直接嵌入字符串的语法，从 Python 3.6 开始引入。
@@ -260,6 +763,72 @@ outer()
 
 
 
+## **参数传递机制**
+
+**Call by Sharing（共享对象传递）**，也叫 Pass by Object Reference（对象引用传递）。
+
+- 不同于传统意义上的值传递（Pass by Value），也不同于 C++ 中的引用传递（Pass by Reference）。
+
+
+
+**返回值是否可变，取决于返回的对象类型，与** `return` **本身无关。**
+
+Python 的 `return` 同样不会自动复制对象。
+
+
+
+
+
+## 拷贝
+
+如果不希望函数影响原始对象，可以主动复制。
+
+**浅拷贝（Shallow Copy）**
+
+```py
+def func(x):
+    x = x.copy()
+    x.append(4)
+    return x
+
+a = [1, 2, 3]
+b = func(a)
+
+print(a)  # [1, 2, 3]
+print(b)  # [1, 2, 3, 4]
+```
+
+- 浅拷贝只复制最外层对象，内部嵌套对象仍然可能被共享
+
+**深拷贝（Deep Copy）**
+
+```py
+import copy
+
+a = [[1, 2], [3, 4]]
+b = copy.deepcopy(a)
+
+b[0].append(99)
+
+print(a)  # [[1, 2], [3, 4]]
+print(b)  # [[1, 2, 99], [3, 4]]
+```
+
+- 对于普通的嵌套列表和字典，深拷贝可以避免内部可变对象被意外共享。
+- 并不是所有 Python 对象都支持深拷贝。
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 ## Python 对象模型
@@ -310,18 +879,37 @@ b = a  # 没有复制一个列表给 b，而是让两个名称绑定到同一个
 
 Python 中的 `=` 本质上是名称绑定，而不是对象复制；因此 Python 不需要提前声明变量类型。（**类型属于对象，而不是变量名称**）
 
+
+
 **可变对象与不可变对象**：对象按照值能否被修改，可以分为两类
 
-| **Mutable **可变对象 | **Immutable **不可变对象 |
-| -------------------- | :----------------------- |
-| `list` 列表          | `int` 整数               |
-| `dict` 字典          | `float` 浮点数           |
-| `set` 集合           | `str` 字符串             |
-| bytearray            | `tuple` 元组             |
-| 大多数自定义类实例   | `frozenset`、`bytes`     |
+| **Mutable **可变对象                                   | **Immutable **不可变对象         |
+| ------------------------------------------------------ | :------------------------------- |
+| 可以在不改变对象身份（identity）的情况下修改对象的内容 | 对象创建后，其自身的值不能被修改 |
+| `list` 列表                                            | `int` 整数                       |
+| `dict` 字典                                            | `float` 浮点数                   |
+| `set` 集合                                             | `str` 字符串                     |
+| bytearray                                              | `tuple` 元组                     |
+| 大多数自定义类实例                                     | `frozenset`、`bytes`             |
 
-- 整数 int 对象 `10` 不会被修改成 `11`，而是 `a` 被重新绑定到了值为 `11` 的整数对象
-- 但是列表可以原地修改。
+```py
+a = 10
+a = a + 1  # 将名字 a 重新绑定到整数对象 11
+
+a = [1, 2, 3]
+a.append(4)   # 修改的是原来的列表对象
+```
+
+
+
+- Python 传递的是对象的引用，而不是自动复制对象。
+- 函数内部能否修改外部对象，取决于对象是否可变，以及具体执行了什么操作。
+- 函数的返回值既可以是可变对象，也可以是不可变对象。
+- 参数传递和返回值传递本身，不会改变对象的可变性。
+
+
+
+
 
 `is` **和** `==` **的本质区别**：
 
@@ -500,6 +1088,232 @@ CPython 主要使用两种内存回收机制：
 
 
 ## 装饰器
+
+**装饰器（Decorator）**是一种**在不直接修改原函数代码的情况下，为函数或类增加额外功能的机制**。
+
+> 例如，你已经写好了一个函数，现在想给它增加日志记录、运行时间统计、权限检查、缓存等功能，就可以使用装饰器。
+
+```py
+def my_decorator(func):
+    ''' my_decorator：装饰器函数 '''
+    
+    def wrapper():
+        ''' wrapper：包装函数，负责增加额外功能 '''
+        print("函数执行前")
+        func()
+        print("函数执行后")
+        
+    return wrapper  # 
+
+@my_decorator   # 应用装饰器
+def say_hello():
+    print("Hello!")
+
+say_hello()
+```
+
+- 没有修改 `say_hello` 函数内部的代码，却增加了执行前和执行后的行为
+
+`@` 是一种**语法糖（Syntactic Sugar）**：
+
+```py
+# 等价于：
+def say_hello():
+    print("Hello!")
+
+say_hello = my_decorator(say_hello)
+```
+
+1. 将原始的 `say_hello` 函数作为参数传给 `my_decorator`。
+2. `my_decorator` 创建并返回一个新的 `wrapper` 函数。
+3. 将 `say_hello` 这个名字重新绑定到 `wrapper` 函数对象。
+
+- 之后调用 `say_hello()`，实际上调用的是 `wrapper()`
+
+当 `my_decorator` 执行结束后，为什么 `wrapper` 仍然能够访问 `func`？
+
+因为 `wrapper` 是一个闭包，它保留了对外层作用域中 `func` 的引用。
+
+即使外层函数已经执行结束，原始函数对象仍然可以通过闭包被访问。
+
+**装饰器常见的实现方式，就是利用 闭包 包装 原始函数。** 
+
+- 不过装饰器并不一定必须使用闭包，也可以通过类等其他方式实现。
+
+
+
+| 代码位置           | 执行时机               |
+| ------------------ | ---------------------- |
+| `decorator` 函数体 | 被装饰函数定义时       |
+| `wrapper` 函数体   | 每次调用被装饰函数时   |
+| 原始函数体         | wrapper 调用原始函数时 |
+
+如果被装饰的函数定义在模块顶层，那么通常在模块导入时就会执行装饰器。
+
+
+
+**装饰带参数和返回值的函数**：
+
+```py
+def my_decorator(func):
+    def wrapper(*args, **kwargs):
+        print("开始执行")
+
+        result = func(*args, **kwargs)
+
+        print("执行结束")
+        return result
+
+    return wrapper
+
+
+@my_decorator
+def add(a, b):
+    return a + b
+
+
+result = add(3, 5)
+print(result)
+```
+
+- `*args`：接收任意数量的位置参数。
+- `**kwargs`：接收任意数量的关键字参数。
+- `func(*args, **kwargs)`：将参数转发给原始函数。
+- `return result`：将原始函数的返回值返回给调用者。
+
+> 忘记 `return result`，那么即使原始函数有返回值，装饰后的函数也可能只返回 `None`
+
+
+
+**functools.wraps**
+
+```py
+from functools import wraps
+
+
+def decorator(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+
+    return wrapper
+```
+
+- 实际开发中，编写包装型装饰器时通常都应该使用 `@wraps(func)`
+
+
+
+**带参数的装饰器**
+
+```py
+from functools import wraps
+def repeat(n):
+    ''' 三层嵌套函数 '''
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for _ in range(n):
+                func(*args, **kwargs)
+
+        return wrapper
+    return decorator
+
+@repeat(3)  # 希望 hello() 执行三次
+def hello():
+    print("Hello")
+
+hello()
+# 等价于:
+decorator = repeat(3)
+hello = decorator(hello)
+```
+
+
+
+一个函数可以同时使用**多个装饰器**：
+
+```py
+def A(func):
+    def wrapper():
+        print("A 开始")
+        func()
+        print("A 结束")
+    return wrapper
+
+
+def B(func):
+    def wrapper():
+        print("B 开始")
+        func()
+        print("B 结束")
+    return wrapper
+
+
+@A
+@B
+def hello():
+    print("Hello")
+
+
+hello()
+# 等价于;
+hello = A(B(hello))
+```
+
+两个顺序：
+
+- **装饰顺序：从下往上。** 先应用 B，再应用 A。
+- **调用顺序：从外往内。** 先进入 A 的包装函数，再进入 B 的包装函数，最后进入原始函数。
+
+
+
+**实际应用：统计函数运行时间**
+
+```py
+import time
+from functools import wraps
+
+
+def timer(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        start = time.monotonic()
+
+        try:
+            return func(*args, **kwargs)
+        finally:
+            end = time.monotonic()
+            print(f"{func.__name__} 耗时: {end - start:.4f} 秒")
+
+    return wrapper
+
+
+@timer
+def task():
+    time.sleep(1)
+
+
+task()
+```
+
+- 使用 `try...finally` 是为了保证即使原始函数抛出异常，也能记录运行时间。
+
+  这个装饰器可以重复应用于其他函数，不需要在每个函数中重复编写计时代码
+
+
+
+### **Python 常见的内置装饰器**
+
+| 装饰器                 | 作用                       |
+| ---------------------- | -------------------------- |
+| `@staticmethod`        | 定义静态方法               |
+| `@classmethod`         | 定义类方法                 |
+| `@property`            | 将方法转换为属性访问形式   |
+| `@functools.cache`     | 缓存函数计算结果           |
+| `@functools.lru_cache` | 缓存函数结果，支持容量限制 |
+| `@functools.wraps`     | 保留原始函数元数据         |
+| `@dataclass`           | 自动生成类的初始化等方法   |
+| `@abstractmethod`      | 定义抽象方法               |
 
 
 

@@ -99,7 +99,17 @@ comments: false
 | [LangGraph](https://github.com/langchain-ai/langgraph?utm_source=chatgpt.com) | LangChain 开源               | Graph、Checkpoint、状态与调度      |
 | [Temporal](https://github.com/temporalio/temporal?utm_source=chatgpt.com) | 持久化工作流基础设施         | Durable Execution、任务恢复        |
 
+LLM API / Tool Calling
 
+**Agent Loop（当前）**
+
+ReAct / Planning / Reflection
+
+State / Memory / Context Engineering
+
+LangGraph / Agent Runtime
+
+Multi-Agent / Harness Engineering
 
 
 
@@ -757,6 +767,20 @@ print(graph.get_graph().draw_mermaid())
 
 
 
+## Tool/Func call
+
+**Tool Calling（工具调用，也称 Function Calling）** 是连接 **LLM 的推理决策能力与传统软件系统的业务执行能力** 的桥梁。
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -765,9 +789,462 @@ print(graph.get_graph().draw_mermaid())
 
 ## Agent loop
 
+**Agent Loop（智能体循环）**
+
+LLM 是 Agent 的决策大脑， Agent Loop 就是驱动 Agent 持续决策、执行、获取反馈，直到完成任务的运行机制。
+
+Agent Loop 是一种迭代式的任务执行机制：LLM 根据当前上下文决定下一步行动，应用程序执行行动，将执行结果反馈给 LLM，LLM 再根据新的上下文继续决策，直到任务完成或满足终止条件。
+
+核心是一个 **Observation → Decision → Action → Feedback** 的闭环。
+
+- **LLM 本身并不会持续运行，真正维持循环的是外部应用程序，也就是 Agent Runtime 中的控制逻辑**
+- 每一轮通常都是一次新的模型调用
+
+最基础的 Agent Loop 本质上就是一个 **while / for 循环 + LLM API + 工具执行器 + 状态管理 + 终止条件**。
+
+```py
+messages = [system_prompt, user_message]
+
+while True:
+
+    # 1. 调用 LLM，获取决策
+    response = llm(messages)
+
+    # 2. 保存模型响应
+    messages.append(response)
+
+    # 3. 判断是否结束
+    if not response.tool_calls:
+        return response.content
+
+    # 4. 执行工具
+    for tool_call in response.tool_calls:
+        result = execute_tool(tool_call)
+
+        # 5. 将执行结果加入上下文
+        messages.append(result)
+
+    # 6. 进入下一轮循环
+```
+
+| 组件          | 职责             | 对应传统后端概念       |
+| ------------- | ---------------- | ---------------------- |
+| LLM           | 决定下一步行动   | 动态决策引擎           |
+| Agent Loop    | 驱动整个执行过程 | 控制循环、状态机       |
+| Tools         | 提供实际执行能力 | API、Service           |
+| Tool Executor | 校验并执行工具   | Dispatcher             |
+| State         | 保存任务执行状态 | Session、状态对象      |
+| Termination   | 控制何时停止     | 退出条件、任务调度约束 |
+
+```mermaid
+flowchart TD
+    Start([用户任务]) --> A
+
+    subgraph Runtime["Agent Runtime / Harness"]
+        direction TB
+
+        A["Budget & Termination<br/>轮数 / Token / 时间预算"]
+        B{"是否允许继续执行？"}
+        C["Context Manager<br/>上下文构建 / 裁剪 / 压缩"]
+        D["LLM Decision<br/>模型决策 / 工具选择"]
+        E{"是否调用工具？"}
+        F["Guardrails & Validation<br/>参数校验 / 权限控制 / 人工审批"]
+        G["Tool Executor<br/>并行执行 / 超时 / 重试 / 幂等"]
+        H["State & Checkpoint<br/>结果反馈 / 状态持久化"]
+        I["Result Verification<br/>任务完成验证"]
+        J{"任务是否完成？"}
+
+        A --> B
+        B -->|是| C
+        C --> D
+        D --> E
+        E -->|是| F
+        F --> G
+        G --> H
+        H -->|进入下一轮 Loop| A
+        E -->|否| I
+        I --> J
+        J -->|否，反馈失败原因| H
+
+        K["Observability<br/>Tracing / Logging / Evaluation"]
+
+        C -.- K
+        D -.- K
+        F -.- K
+        G -.- K
+        H -.- K
+    end
+
+    B -->|否| Fail([终止 / 返回部分结果或失败])
+    J -->|是| End([返回最终结果])
+
+    classDef control fill:#fef3c7,stroke:#d97706,color:#92400e
+    classDef llm fill:#e0e7ff,stroke:#6366f1,color:#3730a3
+    classDef execution fill:#ccfbf1,stroke:#0d9488,color:#115e59
+    classDef state fill:#f1f5f9,stroke:#64748b,color:#334155
+    classDef success fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef failure fill:#fee2e2,stroke:#dc2626,color:#991b1b
+    classDef observe fill:#f0fdfa,stroke:#0d9488,stroke-dasharray:5 5,color:#115e59
+
+    class A,B,E,F,J control
+    class D llm
+    class G execution
+    class C,H,I state
+    class End success
+    class Fail failure
+    class K observe
+```
+
+使用 Python + OpenAI SDK 的 Chat Completions 接口实现一个最小 Agent：
+
+```py
+import json
+from openai import OpenAI
+
+client = OpenAI()
+
+
+def get_weather(city: str) -> dict:
+    # 模拟工具，实际项目中可以调用天气 API
+    weather_data = {
+        "北京": {"weather": "晴", "temperature": 12},
+        "上海": {"weather": "小雨", "temperature": 15},
+    }
+
+    return weather_data.get(
+        city, {"error": "未找到该城市"}
+    )
+
+
+# 工具注册表
+'''
+工具注册表相当于后端中的函数路由表，通过工具名称找到对应的函数
+'''
+TOOL_MAP = {
+    "get_weather": get_weather
+}
+# 定义 Tool Schema
+'''
+告诉 LLM： 有哪些工具、每个工具的用途是什么，以及调用工具需要哪些参数
+'''
+tools = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "查询指定城市的天气",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {
+                        "type": "string",
+                        "description": "城市名称"
+                    }
+                },
+                "required": ["city"],
+                "additionalProperties": False
+            }
+        }
+    }
+]
+
+def run_agent(user_input: str, max_steps: int = 10):
+
+    messages = [
+        {
+            "role": "system",
+            "content": "你是一个助手，可以使用工具完成用户任务。"
+        },
+        {
+            "role": "user",
+            "content": user_input
+        }
+    ]
+
+    for step in range(max_steps):
+
+        # 1. LLM 决策
+        response = client.chat.completions.create(
+            model="gpt-4.1-mini",
+            messages=messages,
+            tools=tools,
+            tool_choice="auto"
+        )
+
+        message = response.choices[0].message
+
+        # 2. 保存模型响应
+        messages.append(message.model_dump(exclude_none=True))
+
+        # 3. 没有工具调用，结束循环
+        if not message.tool_calls:
+            return message.content
+
+        # 4. 执行模型请求的工具
+        for tool_call in message.tool_calls:
+
+            name = tool_call.function.name
+
+            try:
+                args = json.loads(
+                    tool_call.function.arguments
+                )
+
+                if name not in TOOL_MAP:
+                    raise ValueError("未知工具")
+
+                result = TOOL_MAP[name](**args)
+
+            except Exception:
+                result = {
+                    "error": "工具执行失败"
+                }
+
+            # 5. 将工具结果反馈给模型
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": json.dumps(
+                    result, ensure_ascii=False
+                )
+            })
+
+        # 6. 自动进入下一轮
+
+    return "达到最大执行轮数，任务未完成。"
+
+if __name__ == "__main__":
+    result = run_agent(
+        "查询北京和上海的天气，"
+        "推荐一个适合户外运动的城市"
+    )
+
+    print(result)
+```
+
+Agent Loop 执行过程中，messages 并不是简单的用户和助手聊天记录，而是包含了整个任务的执行轨迹。
+
+- 模型并不是天然记得之前执行过什么，而是通过应用程序提供的历史消息或服务端维护的会话状态获得这些信息
+- Agent Loop 与 **Context Engineering、Memory、State Management** 密切相关
 
 
 
+| 概念             | 定位                             |
+| ---------------- | -------------------------------- |
+| Agent Loop       | 驱动 Agent 持续执行的运行机制    |
+| ReAct            | 推理与行动交替的决策范式         |
+| Tool Calling     | 模型发出结构化工具调用请求的机制 |
+| Plan-and-Execute | 先规划再执行的 Agent 模式        |
+| Reflection       | 根据反馈反思和修正的策略         |
+
+- **Agent Loop 是运行机制，ReAct 是可以运行在这个机制之上的一种决策范式**
+
+
+
+**LangGraph 实现 Agent Loop**：
+
+> LangGraph 本质上是把手写循环中的执行控制逻辑转换成了图结构
+
+- LangGraph 并没有改变 Agent Loop 的核心原理，而是提供了更加标准化的状态管理、节点调度、条件路由，以及扩展持久化和人工审批的能力
+
+```py
+from langgraph.graph import (
+    StateGraph, MessagesState, START
+)
+from langgraph.prebuilt import (
+    ToolNode, tools_condition
+)
+
+
+def get_weather(city: str) -> str:
+    """查询指定城市的天气（模拟数据）。"""
+    return {
+        "北京": "晴，12°C",
+        "上海": "小雨，15°C"
+    }.get(city, "未知")
+
+
+tools = [get_weather]
+
+llm = ChatOpenAI(
+    model="gpt-4.1-mini"
+).bind_tools(tools)
+
+
+def agent_node(state: MessagesState):
+    response = llm.invoke(state["messages"])
+    return {"messages": [response]}
+
+
+builder = StateGraph(MessagesState)
+
+builder.add_node("agent", agent_node)
+builder.add_node("tools", ToolNode(tools))
+
+builder.add_edge(START, "agent")
+
+# 有工具调用 -> tools
+# 没有工具调用 -> END
+builder.add_conditional_edges(
+    "agent", tools_condition
+)
+
+# 工具执行完毕后，回到 Agent
+builder.add_edge("tools", "agent")
+
+graph = builder.compile()
+
+result = graph.invoke(
+    {
+        "messages": [
+            ("user", "查询北京和上海的天气")
+        ]
+    },
+    config={"recursion_limit": 20}
+)
+
+print(result["messages"][-1].content)
+```
+
+
+
+**生产级 Agent Loop 设计**：
+
+不会直接使用一个无限制的 `while True` 来运行 Agent。
+
+因为 LLM 的决策具有不确定性，可能出现：
+
+- 重复调用相同工具，陷入死循环。
+- 工具执行失败，模型不断重试。
+- 上下文越来越长，Token 成本不断上涨。
+- 任务尚未完成，模型却提前结束。
+- 服务重启后，任务执行进度丢失。
+- 重复执行具有副作用的工具，例如发送邮件、创建订单。
+
+因此，需要在基础 Agent Loop 之外增加工程控制机制（Harness）。
+
+
+
+
+
+**核心工程优化**
+
+| 机制                | 解决的问题          | 优先级 |
+| ------------------- | ------------------- | ------ |
+| Max Steps           | 防止无限循环        | P0     |
+| Timeout             | 防止任务长时间阻塞  | P0     |
+| Tool Validation     | 防止非法工具及参数  | P0     |
+| Error Handling      | 工具异常与失败恢复  | P0     |
+| Token Budget        | 控制上下文与成本    | P1     |
+| Checkpoint          | 断点恢复            | P1     |
+| Tracing             | 定位 Agent 执行问题 | P1     |
+| Parallel Execution  | 降低工具调用延迟    | P1     |
+| Human-in-the-loop   | 高风险操作人工审批  | P1     |
+| Result Verification | 防止任务提前结束    | P1     |
+| Durable Execution   | 长程任务可靠执行    | P1     |
+
+
+
+**防止 Agent 陷入死循环**：
+
+不能只依赖 Prompt 告诉模型不要重复调用工具，而应该通过程序进行确定性约束。
+
+- 重复调用检测可以根据工具名称、标准化参数、执行结果和当前状态进行判断。
+- 轮询、分页查询等业务可能需要合法的重复操作
+
+```py
+while not task_finished:
+
+    if steps >= max_steps:
+        break
+
+    if used_tokens >= token_budget:
+        break
+
+    if elapsed_time >= timeout:
+        break
+
+    if repeated_action_detected:
+        # 重新规划、停止或请求人工介入
+        break
+
+    # 执行下一轮 Agent Loop
+```
+
+**判断任务是否真正完成**：
+
+基础 Agent 通常通过 `not message.tool_calls` 判断是否结束。
+
+但是，**模型不再调用工具，不代表任务已经成功完成。**
+
+- 增加独立的任务完成验证器
+- 验证方式包括业务规则校验、数据库状态检查、结构化输出校验、测试用例、LLM-as-a-Judge 等
+
+```mermaid
+flowchart TD
+    A[Agent Loop] --> B[模型给出最终回答]
+    B --> C[Result Verifier]
+    C --> D{是否满足任务目标}
+    D -->|是| E[返回结果]
+    D -->|否且预算充足| F[反馈未完成原因]
+    F --> A
+    D -->|否且预算耗尽| G[返回失败或部分结果]
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## ReAct
+
+ReAct（Reasoning + Acting）是一种将推理与行动交替结合的 Agent 执行范式，经典形式为：
+
+```
+Thought     → 分析当前情况
+Action      → 执行行动
+Observation → 获取行动结果
+
+Thought     → 根据结果继续分析
+Action      → 执行下一步行动
+Observation → 获取新的结果
+
+Final Answer
+```
+
+
+
+
+
+
+
+## Agent Runtime
+
+- **Agent Harness**:工具环境、安全约束、上下文工程、反馈验证、评估体系
+  - **Agent Runtime**:执行调度、状态管理、持久化、工具执行、生命周期
+    - **Agent Loop**:决策 → 行动 → 反馈 → 再决策
+      - **LLM**：推理与决策
+
+> 企业自研 Agent Runtime，并不是重新发明 Agent Loop，而是围绕这个基础循环解决更加复杂的工程问题，例如**动态工具加载、上下文隔离、异步任务调度**、**长程任务恢复**、**多 Agent 协作**、**安全沙箱**和**可观测性**。
+
+
+
+
+
+
+
+
+
+## Context
 
 
 
@@ -1616,3 +2093,61 @@ CLI：
 
 ## Harness 工具
 
+
+
+
+
+## super agent
+
+**Super Agent 是一种具备通用任务处理、多工具调用、自主规划、长程任务执行、记忆管理和动态能力扩展等能力的高级 AI Agent 系统。**
+
+| 类型        | 核心能力                       | 示例             |
+| ----------- | ------------------------------ | ---------------- |
+| Chatbot     | 对话、文本生成                 | 回答技术问题     |
+| RAG 应用    | 检索知识并回答                 | 企业知识库助手   |
+| Workflow    | 按预定义流程执行任务           | 自动审核报销单   |
+| AI Agent    | 自主决策、选择工具、执行任务   | 智能客服 Agent   |
+| Multi-Agent | 多个 Agent 分工协作            | 多智能体研究系统 |
+| Super Agent | 跨领域、长程执行、动态扩展能力 | 通用数字工作助手 |
+
+
+
+核心组件及其职责：
+
+| 组件                | 职责                         |
+| ------------------- | ---------------------------- |
+| Planner             | 任务分解、规划与重规划       |
+| Agent Loop          | 持续决策、执行、获取反馈     |
+| Tool Registry       | 工具注册、发现、动态选择     |
+| Skills              | 封装领域知识和任务执行规范   |
+| Sub-Agent           | 专项任务执行、上下文隔离     |
+| Context Engineering | 管理模型每次调用的上下文     |
+| Memory              | 跨任务、跨会话的信息复用     |
+| Runtime             | 调度、状态持久化、异常恢复   |
+| Sandbox             | 提供安全的代码和工具执行环境 |
+| Evaluator           | 验证任务结果是否满足目标     |
+
+> Super Agent 可以自主完成以下任务：
+> 1. 任务规划（Planning）
+>    将目标拆分为岗位搜索、数据分析、简历分析、报告生成。
+> 2. 能力发现（Discovery）
+>    查找可用的搜索工具、文件解析工具、数据分析 Skills。
+> 3. 任务执行（Execution）
+>     Research Agent：搜索招聘 JD
+>     Data Agent：统计技能要求
+>     Resume Agent：分析简历差距
+> 4. 反馈与重规划（Replanning）
+>    如果搜索结果不足、数据缺失或工具调用失败，调整策略并继续执行。
+> 5. 结果验证（Verification）
+>    检查岗位信息真实性、统计准确性、报告完整性。
+> 6. 任务交付（Delivery）
+>    生成岗位分析表、学习路线和 PDF 报告
+
+| 对比维度     | Multi-Agent      | Super Agent            |
+| ------------ | ---------------- | ---------------------- |
+| 本质         | 一种系统架构     | 一种系统能力或产品定位 |
+| 核心目标     | 多智能体分工协作 | 通用复杂任务执行       |
+| Agent 数量   | 多个             | 一个或多个             |
+| 跨领域能力   | 不一定具备       | 通常具备               |
+| 长程任务执行 | 不一定支持       | 通常是重要目标         |
+| 动态能力扩展 | 可选             | 通常是重要能力         |
